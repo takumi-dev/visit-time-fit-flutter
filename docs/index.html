@@ -1,0 +1,2677 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Visit Time Fit for Flutter · Playground</title>
+<style>
+*{box-sizing:border-box}body{--green:#18589e;margin:0;background:#f7f7f2;color:#1a2826;font:16px/1.5 system-ui,sans-serif}main{max-width:1040px;margin:auto;padding:0 25px 30px}nav,.row,footer,.brand{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{justify-content:start;font-size:16px;font-weight:700;letter-spacing:-.4px}nav{padding:22px 0;border-bottom:1px solid #d7dbd4}.logo{display:grid;place-items:center;width:34px;height:34px;background:var(--green);border-radius:10px;color:white}a{color:var(--green);text-underline-offset:4px}h1{font-size:clamp(32px,5vw,54px);line-height:1.08;letter-spacing:-.055em;margin:36px 0 10px}p{margin:6px 0;color:#495756}header p{max-width:700px;font-size:17px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:26px 0 18px}section,.source{padding:25px;background:white;border:1px solid #dce1db;border-radius:18px;min-width:0}h2{font-size:19px;letter-spacing:-.03em;margin:0 0 14px}label,.item{display:flex;gap:11px;padding:10px 0;align-items:center;border-bottom:1px solid #e9ece8}label{cursor:pointer;min-height:45px}input{accent-color:var(--green);margin:0;width:18px;height:18px}select,input[type=number]{margin-left:auto;border-radius:7px;padding:6px;border:1px solid #cad3cb;height:auto;width:auto;min-width:76px;max-width:62%;font:inherit;background:#fff;color:#132820}input[type=range]{flex:1;min-width:40px}small,footer{font-size:13px;color:#566360}.pill{padding:3px 8px;background:#e8efe9;color:#243c32;border-radius:8px;font-size:13px;font-weight:600}.big{padding:21px 20px;background:var(--green);color:#fff;border-radius:12px;margin-bottom:15px}.big b{display:block;font-size:30px;letter-spacing:-1px;line-height:1.2;margin-bottom:6px}.item{justify-content:space-between;flex-wrap:wrap}.item b{font-size:15px}.note{font-size:14px;margin:14px 0 0}.source{padding:16px 22px}button{cursor:pointer;border:none;font:600 14px system-ui;color:var(--green);padding:9px 12px;border-radius:8px;background:#edf1ef}button#copy{background:var(--green);color:white}button:hover{filter:brightness(.94)}.row h2{margin:0}details{margin:8px 0 0}summary{cursor:pointer;color:var(--green);font-size:14px}textarea{margin-top:15px;background:#152528;color:#d7f9e9;border-radius:9px;padding:16px;width:100%;resize:vertical;font:14px/1.5 ui-monospace,monospace}footer{margin-top:18px}.opt{margin:13px 0 2px;font-size:12px;letter-spacing:.09em;color:var(--green);font-weight:bold;text-transform:uppercase}
+@media(max-width:730px){main{padding:0 14px 22px}.grid{grid-template-columns:1fr;gap:12px;margin-top:18px}section,.source{padding:17px}nav{padding:14px 0}.brand{font-size:14px}header p{font-size:15px}h1{margin-top:25px}.big b{font-size:25px}}
+</style></head><body><main>
+<nav><div class="brand"><span class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"><path d="M3 7h9M3 12h6M3 17h6M12 15l3 3 6-9"/></svg></span>Visit Time Fit for Flutter</div><a href="https://github.com/takumi-dev/visit-time-fit-flutter">GitHub ↗</a></nav>
+<header><h1>Can you still make it?</h1><p>Compare three service counters. Travel, check-in, queue time and closing time all affect your last safe departure.</p></header>
+<div class="grid"><section><div class="row"><h2>Plan a visit</h2><button id="reset">Reset</button></div><form id="form"><label>Leave at<input type="range" min="900" max="1080" step="5" id="at" value="980"><b id="time"></b></label>
+<label>Queue<input type="range" min="0" max="60" step="5" id="queue" value="5"><b id="wait"></b></label>
+<label>Service<input type="range" min="5" max="60" step="5" id="duration" value="15"><b id="length"></b></label>
+<label>Extra time<input type="range" min="0" max="30" step="5" id="reserve" value="0"><b id="buffer"></b></label>
+<div class="opt">Last entry / closing</div><div id="places"></div></form></section>
+<section><h2>Nearby services</h2><div aria-live="polite" id="result"></div></section></div>
+<div class="source"><div class="row"><strong>Dart example</strong><small role="status" id="msg"></small><button id="copy">Copy code</button></div><details id="open"><summary>View code with these settings</summary><textarea id="code" aria-label="Generated code" rows="13" readonly></textarea></details></div>
+<footer><span>Runs locally · Sample data · MIT</span><a href="https://github.com/takumi-dev/visit-time-fit-flutter/blob/main/README.ja.md">日本語ガイド</a></footer></main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const form=el('form'),source=el('code'),result=el('result');
+const item=(name,status)=>'<div class="item"><b>'+name+'</b><span class="pill">'+status+'</span></div>';
+const big=(value,caption)=>'<div class="big"><b>'+value+'</b>'+caption+'</div>';
+const show=code=>{source.value=code;el('msg').textContent=''};
+el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(source.value);el('msg').textContent='Copied'}catch{el('open').open=true;source.select();el('msg').textContent='Selected · press Ctrl+C or ⌘C'}};
+function start(){form.onsubmit=e=>e.preventDefault();form.oninput=render;el('reset').onclick=()=>{form.reset();render()};render()}
+let evaluateVisit;function registerDemo(fn){evaluateVisit=(data,now)=>JSON.parse(fn(JSON.stringify({...data,now})));start()}
+
+const fmt=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+function render(){
+const at=+el('at').value,waitMinutes=+el('queue').value,serviceMinutes=+el('duration').value,bufferMinutes=+el('reserve').value;
+el('time').textContent=fmt(at);el('wait').textContent=waitMinutes+'m';el('length').textContent=serviceMinutes+'m';el('buffer').textContent=bufferMinutes+'m';
+const cases=[['Civic hall',20,990,1020],['Library',10,1005,1020],['West desk',15,1030,1050]];
+el('places').innerHTML=cases.map(([id,t,e,c])=>item(id+' · '+t+'m',fmt(e)+' / '+fmt(c))).join('');
+const data=cases.map(([id,travelMinutes,e,c])=>({id,travelMinutes,waitMinutes,serviceMinutes,bufferMinutes,windows:[{opens:540*60000,lastEntry:e*60000,closes:c*60000}]}));
+const rows=data.map(venue=>evaluateVisit(venue,at*60000)).sort((a,b)=>Number(b.canFinish)-Number(a.canFinish)||a.finish-b.finish);
+const possible=rows.filter(r=>r.canFinish);
+result.innerHTML=big(possible.length+' of 3 reachable',possible.length?'Earliest finish · '+possible[0].id+' at '+fmt(possible[0].finish/60000):'Try leaving earlier or reducing the queue.')+rows.map(r=>item(r.id,r.canFinish?'Leave by '+fmt(r.latestDeparture/60000):r.reason==='entry-closed'?'Entry closed':'Finish too late')+'<small>Arrive '+fmt(r.arrival/60000)+' · Finish '+fmt(r.finish/60000)+'</small>').join('');
+show("import 'package:visit_time_fit/visit_time_fit.dart';\nvoid main(){\n final now = DateTime.utc(2027,4,5).add(const Duration(minutes: "+at+"));\n final venues = [\n"+cases.map(([id,t,e,c])=>"  Venue(id: '"+id+"', travelMinutes: "+t+", waitMinutes: "+waitMinutes+", serviceMinutes: "+serviceMinutes+", bufferMinutes: "+bufferMinutes+", windows: [VisitWindow(opens: DateTime.utc(2027,4,5,9), lastEntry: DateTime.utc(2027,4,5,0,"+e+"), closes: DateTime.utc(2027,4,5,0,"+c+"))]),").join('\n')+"\n ];\n print(findVisits(venues,now:now).map((v)=>v.id));\n}");
+}
+
+</script>
+<!--
+Copyright 2012, the Dart project authors.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above
+      copyright notice, this list of conditions and the following
+      disclaimer in the documentation and/or other materials provided
+      with the distribution.
+    * Neither the name of Google LLC nor the names of its
+      contributors may be used to endorse or promote products derived
+      from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+--><script>(function dartProgram(){function copyProperties(a,b){var t=Object.keys(a)
+for(var s=0;s<t.length;s++){var r=t[s]
+b[r]=a[r]}}function mixinPropertiesHard(a,b){var t=Object.keys(a)
+for(var s=0;s<t.length;s++){var r=t[s]
+if(!b.hasOwnProperty(r)){b[r]=a[r]}}}function mixinPropertiesEasy(a,b){Object.assign(b,a)}var z=function(){var t=function(){}
+t.prototype={p:{}}
+var s=new t()
+if(!(Object.getPrototypeOf(s)&&Object.getPrototypeOf(s).p===t.prototype.p))return false
+try{if(typeof navigator!="undefined"&&typeof navigator.userAgent=="string"&&navigator.userAgent.indexOf("Chrome/")>=0)return true
+if(typeof version=="function"&&version.length==0){var r=version()
+if(/^\d+\.\d+\.\d+\.\d+$/.test(r))return true}}catch(q){}return false}()
+function inherit(a,b){a.prototype.constructor=a
+a.prototype["$i"+a.name]=a
+if(b!=null){if(z){Object.setPrototypeOf(a.prototype,b.prototype)
+return}var t=Object.create(b.prototype)
+copyProperties(a.prototype,t)
+a.prototype=t}}function inheritMany(a,b){for(var t=0;t<b.length;t++){inherit(b[t],a)}}function mixinEasy(a,b){mixinPropertiesEasy(b.prototype,a.prototype)
+a.prototype.constructor=a}function mixinHard(a,b){mixinPropertiesHard(b.prototype,a.prototype)
+a.prototype.constructor=a}function lazy(a,b,c,d){var t=a
+a[b]=t
+a[c]=function(){if(a[b]===t){a[b]=d()}a[c]=function(){return this[b]}
+return a[b]}}function lazyFinal(a,b,c,d){var t=a
+a[b]=t
+a[c]=function(){if(a[b]===t){var s=d()
+if(a[b]!==t){A.fx(b)}a[b]=s}var r=a[b]
+a[c]=function(){return r}
+return r}}function makeConstList(a,b){if(b!=null)A.C(a,b)
+a.$flags=7
+return a}function convertToFastObject(a){function t(){}t.prototype=a
+new t()
+return a}function convertAllToFastObject(a){for(var t=0;t<a.length;++t){convertToFastObject(a[t])}}var y=0
+function instanceTearOffGetter(a,b){var t=null
+return a?function(c){if(t===null)t=A.ct(b)
+return new t(c,this)}:function(){if(t===null)t=A.ct(b)
+return new t(this,null)}}function staticTearOffGetter(a){var t=null
+return function(){if(t===null)t=A.ct(a).prototype
+return t}}var x=0
+function tearOffParameters(a,b,c,d,e,f,g,h,i,j){if(typeof h=="number"){h+=x}return{co:a,iS:b,iI:c,rC:d,dV:e,cs:f,fs:g,fT:h,aI:i||0,nDA:j}}function installStaticTearOff(a,b,c,d,e,f,g,h){var t=tearOffParameters(a,true,false,c,d,e,f,g,h,false)
+var s=staticTearOffGetter(t)
+a[b]=s}function installInstanceTearOff(a,b,c,d,e,f,g,h,i,j){c=!!c
+var t=tearOffParameters(a,false,c,d,e,f,g,h,i,!!j)
+var s=instanceTearOffGetter(c,t)
+a[b]=s}function setOrUpdateInterceptorsByTag(a){var t=v.interceptorsByTag
+if(!t){v.interceptorsByTag=a
+return}copyProperties(a,t)}function setOrUpdateLeafTags(a){var t=v.leafTags
+if(!t){v.leafTags=a
+return}copyProperties(a,t)}function updateTypes(a){var t=v.types
+var s=t.length
+t.push.apply(t,a)
+return s}function updateHolder(a,b){copyProperties(b,a)
+return a}var hunkHelpers=function(){var t=function(a,b,c,d,e){return function(f,g,h,i){return installInstanceTearOff(f,g,a,b,c,d,[h],i,e,false)}},s=function(a,b,c,d){return function(e,f,g,h){return installStaticTearOff(e,f,a,b,c,[g],h,d)}}
+return{inherit:inherit,inheritMany:inheritMany,mixin:mixinEasy,mixinHard:mixinHard,installStaticTearOff:installStaticTearOff,installInstanceTearOff:installInstanceTearOff,_instance_0u:t(0,0,null,["$0"],0),_instance_1u:t(0,1,null,["$1"],0),_instance_2u:t(0,2,null,["$2"],0),_instance_0i:t(1,0,null,["$0"],0),_instance_1i:t(1,1,null,["$1"],0),_instance_2i:t(1,2,null,["$2"],0),_static_0:s(0,null,["$0"],0),_static_1:s(1,null,["$1"],0),_static_2:s(2,null,["$2"],0),makeConstList:makeConstList,lazy:lazy,lazyFinal:lazyFinal,updateHolder:updateHolder,convertToFastObject:convertToFastObject,updateTypes:updateTypes,setOrUpdateInterceptorsByTag:setOrUpdateInterceptorsByTag,setOrUpdateLeafTags:setOrUpdateLeafTags}}()
+function initializeDeferredHunk(a){x=v.types.length
+a(hunkHelpers,v,w,$)}var J={
+cz(a,b,c,d){return{i:a,p:b,e:c,x:d}},
+cw(a){var t,s,r,q,p,o="_$dart_js",n=a[v.dispatchPropertyName]
+if(n==null)if($.cx==null){A.fo()
+n=a[v.dispatchPropertyName]}if(n!=null){t=n.p
+if(!1===t)return n.i
+if(!0===t)return a
+s=Object.getPrototypeOf(a)
+if(t===s)return n.i
+if(n.e===s)throw A.d(A.cY("Return interceptor for "+A.l(t(a,n))))}r=a.constructor
+if(r==null)q=null
+else{p=$.bX
+if(p==null)p=$.bX=A.ca(o)
+q=r[p]}if(q!=null)return q
+q=A.ft(a)
+if(q!=null)return q
+if(typeof a=="function")return B.v
+t=Object.getPrototypeOf(a)
+if(t==null)return B.k
+if(t===Object.prototype)return B.k
+if(typeof r=="function"){p=$.bX
+if(p==null)p=$.bX=A.ca(o)
+Object.defineProperty(r,p,{value:B.f,enumerable:false,writable:true,configurable:true})
+return B.f}return B.f},
+cO(a){if(a<256)switch(a){case 9:case 10:case 11:case 12:case 13:case 32:case 133:case 160:return!0
+default:return!1}switch(a){case 5760:case 8192:case 8193:case 8194:case 8195:case 8196:case 8197:case 8198:case 8199:case 8200:case 8201:case 8202:case 8232:case 8233:case 8239:case 8287:case 12288:case 65279:return!0
+default:return!1}},
+e1(a,b){var t,s
+for(t=a.length;b<t;){s=a.charCodeAt(b)
+if(s!==32&&s!==13&&!J.cO(s))break;++b}return b},
+e2(a,b){var t,s,r
+for(t=a.length;b>0;b=s){s=b-1
+if(!(s<t))return A.n(a,s)
+r=a.charCodeAt(s)
+if(r!==32&&r!==13&&!J.cO(r))break}return b},
+a6(a){if(typeof a=="number"){if(Math.floor(a)==a)return J.aq.prototype
+return J.be.prototype}if(typeof a=="string")return J.ac.prototype
+if(a==null)return J.ar.prototype
+if(typeof a=="boolean")return J.bd.prototype
+if(Array.isArray(a))return J.q.prototype
+if(typeof a!="object"){if(typeof a=="function")return J.N.prototype
+if(typeof a=="symbol")return J.av.prototype
+if(typeof a=="bigint")return J.at.prototype
+return a}if(a instanceof A.k)return a
+return J.cw(a)},
+cv(a){if(typeof a=="string")return J.ac.prototype
+if(a==null)return a
+if(Array.isArray(a))return J.q.prototype
+if(typeof a!="object"){if(typeof a=="function")return J.N.prototype
+if(typeof a=="symbol")return J.av.prototype
+if(typeof a=="bigint")return J.at.prototype
+return a}if(a instanceof A.k)return a
+return J.cw(a)},
+aZ(a){if(a==null)return a
+if(Array.isArray(a))return J.q.prototype
+if(typeof a!="object"){if(typeof a=="function")return J.N.prototype
+if(typeof a=="symbol")return J.av.prototype
+if(typeof a=="bigint")return J.at.prototype
+return a}if(a instanceof A.k)return a
+return J.cw(a)},
+ci(a,b){if(a==null)return b==null
+if(typeof a!="object")return b!=null&&a===b
+return J.a6(a).B(a,b)},
+dI(a,b){if(typeof b==="number")if(Array.isArray(a)||A.fr(a,a[v.dispatchPropertyName]))if(b>>>0===b&&b<a.length)return a[b]
+return J.aZ(a).j(a,b)},
+dJ(a,b){return J.aZ(a).N(a,b)},
+cB(a,b){return J.aZ(a).A(a,b)},
+G(a){return J.a6(a).gl(a)},
+cC(a){return J.cv(a).gq(a)},
+cD(a){return J.aZ(a).gG(a)},
+bH(a){return J.aZ(a).gu(a)},
+bI(a){return J.cv(a).gk(a)},
+dK(a){return J.a6(a).gn(a)},
+al(a){return J.a6(a).h(a)},
+bb:function bb(){},
+bd:function bd(){},
+ar:function ar(){},
+au:function au(){},
+O:function O(){},
+bt:function bt(){},
+aK:function aK(){},
+N:function N(){},
+at:function at(){},
+av:function av(){},
+q:function q(a){this.$ti=a},
+bc:function bc(){},
+bL:function bL(a){this.$ti=a},
+U:function U(a,b,c){var _=this
+_.a=a
+_.b=b
+_.c=0
+_.d=null
+_.$ti=c},
+as:function as(){},
+aq:function aq(){},
+be:function be(){},
+ac:function ac(){}},A={ck:function ck(){},
+dN(a,b,c){if(u.O.b(a))return new A.aO(a,b.i("@<0>").D(c).i("aO<1,2>"))
+return new A.V(a,b.i("@<0>").D(c).i("V<1,2>"))},
+P(a,b){a=a+b&536870911
+a=a+((a&524287)<<10)&536870911
+return a^a>>>6},
+cn(a){a=a+((a&67108863)<<3)&536870911
+a^=a>>>11
+return a+((a&16383)<<15)&536870911},
+cy(a){var t,s
+for(t=$.A.length,s=0;s<t;++s)if(a===$.A[s])return!0
+return!1},
+dX(a,b,c){return new A.ao(a,b,c.i("ao<0>"))},
+cj(){return new A.bx("No element")},
+Q:function Q(){},
+am:function am(a,b){this.a=a
+this.$ti=b},
+V:function V(a,b){this.a=a
+this.$ti=b},
+aO:function aO(a,b){this.a=a
+this.$ti=b},
+aN:function aN(){},
+H:function H(a,b){this.a=a
+this.$ti=b},
+bh:function bh(a){this.a=a},
+bS:function bS(){},
+c:function c(){},
+Y:function Y(){},
+I:function I(a,b,c){var _=this
+_.a=a
+_.b=b
+_.c=0
+_.d=null
+_.$ti=c},
+ap:function ap(a,b,c){this.a=a
+this.b=b
+this.$ti=c},
+ao:function ao(a,b,c){this.a=a
+this.b=b
+this.$ti=c},
+W:function W(a,b,c){var _=this
+_.a=a
+_.b=b
+_.c=-1
+_.$ti=c},
+v:function v(){},
+aY:function aY(){},
+du(a){var t=A.dt(a)
+if(t!=null)return t
+return"minified:"+a},
+fr(a,b){var t
+if(b!=null){t=b.x
+if(t!=null)return t}return u.p.b(a)},
+l(a){var t
+if(typeof a=="string")return a
+if(typeof a=="number"){if(a!==0)return""+a}else if(!0===a)return"true"
+else if(!1===a)return"false"
+else if(a==null)return"null"
+t=J.al(a)
+return t},
+bu(a){var t,s=$.cT
+if(s==null)s=$.cT=Symbol("identityHashCode")
+t=a[s]
+if(t==null){t=Math.random()*0x3fffffff|0
+a[s]=t}return t},
+bv(a){var t,s,r,q
+if(a instanceof A.k)return A.z(A.aj(a),null)
+t=J.a6(a)
+if(t===B.t||t===B.w||u.o.b(a)){s=B.h(a)
+if(s!=="Object"&&s!=="")return s
+r=a.constructor
+if(typeof r=="function"){q=r.name
+if(typeof q=="string"&&q!=="Object"&&q!=="")return q}}return A.z(A.aj(a),null)},
+cU(a){var t,s,r
+if(a==null||typeof a=="number"||A.cr(a))return J.al(a)
+if(typeof a=="string")return JSON.stringify(a)
+if(a instanceof A.L)return a.h(0)
+if(a instanceof A.a0)return a.a0(!0)
+t=$.dH()
+for(s=0;s<1;++s){r=t[s].am(a)
+if(r!=null)return r}return"Instance of '"+A.bv(a)+"'"},
+t(a){var t
+if(a<=65535)return String.fromCharCode(a)
+if(a<=1114111){t=a-65536
+return String.fromCharCode((B.b.a_(t,10)|55296)>>>0,t&1023|56320)}throw A.d(A.aG(a,0,1114111,null,null))},
+y(a){if(a.date===void 0)a.date=new Date(a.a)
+return a.date},
+ec(a){return a.c?A.y(a).getUTCFullYear()+0:A.y(a).getFullYear()+0},
+ea(a){return a.c?A.y(a).getUTCMonth()+1:A.y(a).getMonth()+1},
+e6(a){return a.c?A.y(a).getUTCDate()+0:A.y(a).getDate()+0},
+e7(a){return a.c?A.y(a).getUTCHours()+0:A.y(a).getHours()+0},
+e9(a){return a.c?A.y(a).getUTCMinutes()+0:A.y(a).getMinutes()+0},
+eb(a){return a.c?A.y(a).getUTCSeconds()+0:A.y(a).getSeconds()+0},
+e8(a){return a.c?A.y(a).getUTCMilliseconds()+0:A.y(a).getMilliseconds()+0},
+n(a,b){if(a==null)J.bI(a)
+throw A.d(A.c7(a,b))},
+c7(a,b){var t,s="index"
+if(!A.dg(b))return new A.K(!0,b,s,null)
+t=J.bI(a)
+if(b<0||b>=t)return A.cM(b,t,a,s)
+return new A.aF(null,null,!0,b,s,"Value not in range")},
+d(a){return A.u(a,new Error())},
+u(a,b){var t
+if(a==null)a=new A.aJ()
+b.dartException=a
+t=A.fy
+if("defineProperty" in Object){Object.defineProperty(b,"message",{get:t})
+b.name=""}else b.toString=t
+return b},
+fy(){return J.al(this.dartException)},
+b_(a,b){throw A.u(a,b==null?new Error():b)},
+ds(a,b,c){var t
+if(b==null)b=0
+if(c==null)c=0
+t=Error()
+A.b_(A.eQ(a,b,c),t)},
+eQ(a,b,c){var t,s,r,q,p,o,n,m,l
+if(typeof b=="string")t=b
+else{s="[]=;add;removeWhere;retainWhere;removeRange;setRange;setInt8;setInt16;setInt32;setUint8;setUint16;setUint32;setFloat32;setFloat64".split(";")
+r=s.length
+q=b
+if(q>r){c=q/r|0
+q%=r}t=s[q]}p=typeof c=="string"?c:"modify;remove from;add to".split(";")[c]
+o=u.j.b(a)?"list":"ByteData"
+n=a.$flags|0
+m="a "
+if((n&4)!==0)l="constant "
+else if((n&2)!==0){l="unmodifiable "
+m="an "}else l=(n&1)!==0?"fixed-length ":""
+return new A.aL("'"+t+"': Cannot "+p+" "+m+l+o)},
+dr(a){throw A.d(A.an(a))},
+J(a){var t,s,r,q,p,o
+a=A.fw(a.replace(String({}),"$receiver$"))
+t=a.match(/\\\$[a-zA-Z]+\\\$/g)
+if(t==null)t=A.C([],u.s)
+s=t.indexOf("\\$arguments\\$")
+r=t.indexOf("\\$argumentsExpr\\$")
+q=t.indexOf("\\$expr\\$")
+p=t.indexOf("\\$method\\$")
+o=t.indexOf("\\$receiver\\$")
+return new A.bT(a.replace(new RegExp("\\\\\\$arguments\\\\\\$","g"),"((?:x|[^x])*)").replace(new RegExp("\\\\\\$argumentsExpr\\\\\\$","g"),"((?:x|[^x])*)").replace(new RegExp("\\\\\\$expr\\\\\\$","g"),"((?:x|[^x])*)").replace(new RegExp("\\\\\\$method\\\\\\$","g"),"((?:x|[^x])*)").replace(new RegExp("\\\\\\$receiver\\\\\\$","g"),"((?:x|[^x])*)"),s,r,q,p,o)},
+bU(a){return function($expr$){var $argumentsExpr$="$arguments$"
+try{$expr$.$method$($argumentsExpr$)}catch(t){return t.message}}(a)},
+cX(a){return function($expr$){try{$expr$.$method$}catch(t){return t.message}}(a)},
+cl(a,b){var t=b==null,s=t?null:b.method
+return new A.bf(a,s,t?null:b.receiver)},
+dv(a){if(a==null)return new A.bR(a)
+if(typeof a!=="object")return a
+if("dartException" in a)return A.a9(a,a.dartException)
+return A.ff(a)},
+a9(a,b){if(u.C.b(b))if(b.$thrownJsError==null)b.$thrownJsError=a
+return b},
+ff(a){var t,s,r,q,p,o,n,m,l,k,j,i,h
+if(!("message" in a))return a
+t=a.message
+if("number" in a&&typeof a.number=="number"){s=a.number
+r=s&65535
+if((B.b.a_(s,16)&8191)===10)switch(r){case 438:return A.a9(a,A.cl(A.l(t)+" (Error "+r+")",null))
+case 445:case 5007:A.l(t)
+return A.a9(a,new A.aE())}}if(a instanceof TypeError){q=$.dx()
+p=$.dy()
+o=$.dz()
+n=$.dA()
+m=$.dD()
+l=$.dE()
+k=$.dC()
+$.dB()
+j=$.dG()
+i=$.dF()
+h=q.v(t)
+if(h!=null)return A.a9(a,A.cl(A.S(t),h))
+else{h=p.v(t)
+if(h!=null){h.method="call"
+return A.a9(a,A.cl(A.S(t),h))}else if(o.v(t)!=null||n.v(t)!=null||m.v(t)!=null||l.v(t)!=null||k.v(t)!=null||n.v(t)!=null||j.v(t)!=null||i.v(t)!=null){A.S(t)
+return A.a9(a,new A.aE())}}return A.a9(a,new A.bB(typeof t=="string"?t:""))}if(a instanceof RangeError){if(typeof t=="string"&&t.indexOf("call stack")!==-1)return new A.aI()
+t=function(b){try{return String(b)}catch(g){}return null}(a)
+return A.a9(a,new A.K(!1,null,null,typeof t=="string"?t.replace(/^RangeError:\s*/,""):t))}if(typeof InternalError=="function"&&a instanceof InternalError)if(typeof t=="string"&&t==="too much recursion")return new A.aI()
+return a},
+dn(a){if(a==null)return J.G(a)
+if(typeof a=="object")return A.bu(a)
+return J.G(a)},
+fk(a,b){var t,s,r,q=a.length
+for(t=0;t<q;t=r){s=t+1
+r=s+1
+b.F(0,a[t],a[s])}return b},
+dS(a1){var t,s,r,q,p,o,n,m,l,k,j=a1.co,i=a1.iS,h=a1.iI,g=a1.nDA,f=a1.aI,e=a1.fs,d=a1.cs,c=e[0],b=d[0],a=j[c],a0=a1.fT
+a0.toString
+t=i?Object.create(new A.by().constructor.prototype):Object.create(new A.aa(null,null).constructor.prototype)
+t.$initialize=t.constructor
+s=i?function static_tear_off(){this.$initialize()}:function tear_off(a2,a3){this.$initialize(a2,a3)}
+t.constructor=s
+s.prototype=t
+t.$_name=c
+t.$_target=a
+r=!i
+if(r)q=A.cJ(c,a,h,g)
+else{t.$static_name=c
+q=a}t.$S=A.dO(a0,i,h)
+t[b]=q
+for(p=q,o=1;o<e.length;++o){n=e[o]
+if(typeof n=="string"){m=j[n]
+l=n
+n=m}else l=""
+k=d[o]
+if(k!=null){if(r)n=A.cJ(l,n,h,g)
+t[k]=n}if(o===f)p=n}t.$C=p
+t.$R=a1.rC
+t.$D=a1.dV
+return s},
+dO(a,b,c){if(typeof a=="number")return a
+if(typeof a=="string"){if(b)throw A.d("Cannot compute signature for static tearoff.")
+return function(d,e){return function(){return e(this,d)}}(a,A.dL)}throw A.d("Error in functionType of tearoff")},
+dP(a,b,c,d){var t=A.cI
+switch(b?-1:a){case 0:return function(e,f){return function(){return f(this)[e]()}}(c,t)
+case 1:return function(e,f){return function(g){return f(this)[e](g)}}(c,t)
+case 2:return function(e,f){return function(g,h){return f(this)[e](g,h)}}(c,t)
+case 3:return function(e,f){return function(g,h,i){return f(this)[e](g,h,i)}}(c,t)
+case 4:return function(e,f){return function(g,h,i,j){return f(this)[e](g,h,i,j)}}(c,t)
+case 5:return function(e,f){return function(g,h,i,j,k){return f(this)[e](g,h,i,j,k)}}(c,t)
+default:return function(e,f){return function(){return e.apply(f(this),arguments)}}(d,t)}},
+cJ(a,b,c,d){if(c)return A.dR(a,b,d)
+return A.dP(b.length,d,a,b)},
+dQ(a,b,c,d){var t=A.cI,s=A.dM
+switch(b?-1:a){case 0:throw A.d(new A.bw("Intercepted function with no arguments."))
+case 1:return function(e,f,g){return function(){return f(this)[e](g(this))}}(c,s,t)
+case 2:return function(e,f,g){return function(h){return f(this)[e](g(this),h)}}(c,s,t)
+case 3:return function(e,f,g){return function(h,i){return f(this)[e](g(this),h,i)}}(c,s,t)
+case 4:return function(e,f,g){return function(h,i,j){return f(this)[e](g(this),h,i,j)}}(c,s,t)
+case 5:return function(e,f,g){return function(h,i,j,k){return f(this)[e](g(this),h,i,j,k)}}(c,s,t)
+case 6:return function(e,f,g){return function(h,i,j,k,l){return f(this)[e](g(this),h,i,j,k,l)}}(c,s,t)
+default:return function(e,f,g){return function(){var r=[g(this)]
+Array.prototype.push.apply(r,arguments)
+return e.apply(f(this),r)}}(d,s,t)}},
+dR(a,b,c){var t,s
+if($.cG==null)$.cG=A.cF("interceptor")
+if($.cH==null)$.cH=A.cF("receiver")
+t=b.length
+s=A.dQ(t,c,a,b)
+return s},
+ct(a){return A.dS(a)},
+dL(a,b){return A.aX(v.typeUniverse,A.aj(a.a),b)},
+cI(a){return a.a},
+dM(a){return a.b},
+cF(a){var t,s,r,q=new A.aa("receiver","interceptor"),p=Object.getOwnPropertyNames(q)
+p.$flags=1
+t=p
+for(p=t.length,s=0;s<p;++s){r=t[s]
+if(q[r]===a)return r}throw A.d(A.bJ("Field name "+a+" not found."))},
+ca(a){return v.getIsolateTag(a)},
+ft(a){var t,s,r,q,p,o=A.S($.dm.$1(a)),n=$.c8[o]
+if(n!=null){Object.defineProperty(a,v.dispatchPropertyName,{value:n,enumerable:false,writable:true,configurable:true})
+return n.i}t=$.ce[o]
+if(t!=null)return t
+s=v.interceptorsByTag[o]
+if(s==null){r=A.dc($.dk.$2(a,o))
+if(r!=null){n=$.c8[r]
+if(n!=null){Object.defineProperty(a,v.dispatchPropertyName,{value:n,enumerable:false,writable:true,configurable:true})
+return n.i}t=$.ce[r]
+if(t!=null)return t
+s=v.interceptorsByTag[r]
+o=r}}if(s==null)return null
+t=s.prototype
+q=o[0]
+if(q==="!"){n=A.cg(t)
+$.c8[o]=n
+Object.defineProperty(a,v.dispatchPropertyName,{value:n,enumerable:false,writable:true,configurable:true})
+return n.i}if(q==="~"){$.ce[o]=t
+return t}if(q==="-"){p=A.cg(t)
+Object.defineProperty(Object.getPrototypeOf(a),v.dispatchPropertyName,{value:p,enumerable:false,writable:true,configurable:true})
+return p.i}if(q==="+")return A.dp(a,t)
+if(q==="*")throw A.d(A.cY(o))
+if(v.leafTags[o]===true){p=A.cg(t)
+Object.defineProperty(Object.getPrototypeOf(a),v.dispatchPropertyName,{value:p,enumerable:false,writable:true,configurable:true})
+return p.i}else return A.dp(a,t)},
+dp(a,b){var t=Object.getPrototypeOf(a)
+Object.defineProperty(t,v.dispatchPropertyName,{value:J.cz(b,t,null,null),enumerable:false,writable:true,configurable:true})
+return b},
+cg(a){return J.cz(a,!1,null,!!a.$ix)},
+fv(a,b,c){var t=b.prototype
+if(v.leafTags[a]===true)return A.cg(t)
+else return J.cz(t,c,null,null)},
+fo(){if(!0===$.cx)return
+$.cx=!0
+A.fp()},
+fp(){var t,s,r,q,p,o,n,m
+$.c8=Object.create(null)
+$.ce=Object.create(null)
+A.fn()
+t=v.interceptorsByTag
+s=Object.getOwnPropertyNames(t)
+if(typeof window!="undefined"){window
+r=function(){}
+for(q=0;q<s.length;++q){p=s[q]
+o=$.dq.$1(p)
+if(o!=null){n=A.fv(p,t[p],o)
+if(n!=null){Object.defineProperty(o,v.dispatchPropertyName,{value:n,enumerable:false,writable:true,configurable:true})
+r.prototype=o}}}}for(q=0;q<s.length;++q){p=s[q]
+if(/^[A-Za-z_]/.test(p)){m=t[p]
+t["!"+p]=m
+t["~"+p]=m
+t["-"+p]=m
+t["+"+p]=m
+t["*"+p]=m}}},
+fn(){var t,s,r,q,p,o,n=B.l()
+n=A.ai(B.m,A.ai(B.n,A.ai(B.i,A.ai(B.i,A.ai(B.o,A.ai(B.p,A.ai(B.q(B.h),n)))))))
+if(typeof dartNativeDispatchHooksTransformer!="undefined"){t=dartNativeDispatchHooksTransformer
+if(typeof t=="function")t=[t]
+if(Array.isArray(t))for(s=0;s<t.length;++s){r=t[s]
+if(typeof r=="function")n=r(n)||n}}q=n.getTag
+p=n.getUnknownTag
+o=n.prototypeForTag
+$.dm=new A.cb(q)
+$.dk=new A.cc(p)
+$.dq=new A.cd(o)},
+ai(a,b){return a(b)||b},
+fh(a,b){var t=b.length,s=v.rttc[""+t+";"+a]
+if(s==null)return null
+if(t===0)return s
+if(t===s.length)return s.apply(null,b)
+return s(b)},
+fw(a){if(/[[\]{}()*+?.\\^$|]/.test(a))return a.replace(/[[\]{}()*+?.\\^$|]/g,"\\$&")
+return a},
+a1:function a1(a,b){this.a=a
+this.b=b},
+aH:function aH(){},
+bT:function bT(a,b,c,d,e,f){var _=this
+_.a=a
+_.b=b
+_.c=c
+_.d=d
+_.e=e
+_.f=f},
+aE:function aE(){},
+bf:function bf(a,b,c){this.a=a
+this.b=b
+this.c=c},
+bB:function bB(a){this.a=a},
+bR:function bR(a){this.a=a},
+L:function L(){},
+b2:function b2(){},
+bz:function bz(){},
+by:function by(){},
+aa:function aa(a,b){this.a=a
+this.b=b},
+bw:function bw(a){this.a=a},
+aw:function aw(a){var _=this
+_.a=0
+_.f=_.e=_.d=_.c=_.b=null
+_.r=0
+_.$ti=a},
+bP:function bP(a,b){this.a=a
+this.b=b
+this.c=null},
+X:function X(a,b){this.a=a
+this.$ti=b},
+ay:function ay(a,b,c,d){var _=this
+_.a=a
+_.b=b
+_.c=c
+_.d=null
+_.$ti=d},
+cb:function cb(a){this.a=a},
+cc:function cc(a){this.a=a},
+cd:function cd(a){this.a=a},
+a0:function a0(){},
+ag:function ag(){},
+a3(a,b,c){if(a>>>0!==a||a>=c)throw A.d(A.c7(b,a))},
+ad:function ad(){},
+aB:function aB(){},
+bj:function bj(){},
+ae:function ae(){},
+az:function az(){},
+aA:function aA(){},
+bk:function bk(){},
+bl:function bl(){},
+bm:function bm(){},
+bn:function bn(){},
+bo:function bo(){},
+bp:function bp(){},
+bq:function bq(){},
+aC:function aC(){},
+br:function br(){},
+aP:function aP(){},
+aQ:function aQ(){},
+aR:function aR(){},
+aS:function aS(){},
+cm(a,b){var t=b.c
+return t==null?b.c=A.aV(a,"cL",[b.x]):t},
+cV(a){var t=a.w
+if(t===6||t===7)return A.cV(a.x)
+return t===11||t===12},
+ef(a){return a.as},
+cu(a){return A.c2(v.typeUniverse,a,!1)},
+a4(a0,a1,a2,a3){var t,s,r,q,p,o,n,m,l,k,j,i,h,g,f,e,d,c,b,a=a1.w
+switch(a){case 5:case 1:case 2:case 3:case 4:return a1
+case 6:t=a1.x
+s=A.a4(a0,t,a2,a3)
+if(s===t)return a1
+return A.d4(a0,s,!0)
+case 7:t=a1.x
+s=A.a4(a0,t,a2,a3)
+if(s===t)return a1
+return A.d3(a0,s,!0)
+case 8:r=a1.y
+q=A.ah(a0,r,a2,a3)
+if(q===r)return a1
+return A.aV(a0,a1.x,q)
+case 9:p=a1.x
+o=A.a4(a0,p,a2,a3)
+n=a1.y
+m=A.ah(a0,n,a2,a3)
+if(o===p&&m===n)return a1
+return A.co(a0,o,m)
+case 10:l=a1.x
+k=a1.y
+j=A.ah(a0,k,a2,a3)
+if(j===k)return a1
+return A.d5(a0,l,j)
+case 11:i=a1.x
+h=A.a4(a0,i,a2,a3)
+g=a1.y
+f=A.fc(a0,g,a2,a3)
+if(h===i&&f===g)return a1
+return A.d2(a0,h,f)
+case 12:e=a1.y
+a3+=e.length
+d=A.ah(a0,e,a2,a3)
+p=a1.x
+o=A.a4(a0,p,a2,a3)
+if(d===e&&o===p)return a1
+return A.cp(a0,o,d,!0)
+case 13:c=a1.x
+if(c<a3)return a1
+b=a2[c-a3]
+if(b==null)return a1
+return b
+default:throw A.d(A.b1("Attempted to substitute unexpected RTI kind "+a))}},
+ah(a,b,c,d){var t,s,r,q,p=b.length,o=A.c3(p)
+for(t=!1,s=0;s<p;++s){r=b[s]
+q=A.a4(a,r,c,d)
+if(q!==r)t=!0
+o[s]=q}return t?o:b},
+fd(a,b,c,d){var t,s,r,q,p,o,n=b.length,m=A.c3(n)
+for(t=!1,s=0;s<n;s+=3){r=b[s]
+q=b[s+1]
+p=b[s+2]
+o=A.a4(a,p,c,d)
+if(o!==p)t=!0
+m.splice(s,3,r,q,o)}return t?m:b},
+fc(a,b,c,d){var t,s=b.a,r=A.ah(a,s,c,d),q=b.b,p=A.ah(a,q,c,d),o=b.c,n=A.fd(a,o,c,d)
+if(r===s&&p===q&&n===o)return b
+t=new A.bE()
+t.a=r
+t.b=p
+t.c=n
+return t},
+C(a,b){a[v.arrayRti]=b
+return a},
+dl(a){var t=a.$S
+if(t!=null){if(typeof t=="number")return A.fm(t)
+return a.$S()}return null},
+fq(a,b){var t
+if(A.cV(b))if(a instanceof A.L){t=A.dl(a)
+if(t!=null)return t}return A.aj(a)},
+aj(a){if(a instanceof A.k)return A.T(a)
+if(Array.isArray(a))return A.a2(a)
+return A.cq(J.a6(a))},
+a2(a){var t=a[v.arrayRti],s=u.b
+if(t==null)return s
+if(t.constructor!==s.constructor)return s
+return t},
+T(a){var t=a.$ti
+return t!=null?t:A.cq(a)},
+cq(a){var t=a.constructor,s=t.$ccache
+if(s!=null)return s
+return A.eX(a,t)},
+eX(a,b){var t=a instanceof A.L?Object.getPrototypeOf(Object.getPrototypeOf(a)).constructor:b,s=A.eD(v.typeUniverse,t.name)
+b.$ccache=s
+return s},
+fm(a){var t,s=v.types,r=s[a]
+if(typeof r=="string"){t=A.c2(v.typeUniverse,r,!1)
+s[a]=t
+return t}return r},
+fl(a){return A.a5(A.T(a))},
+cs(a){var t
+if(a instanceof A.a0)return A.fi(a.$r,a.Y())
+t=a instanceof A.L?A.dl(a):null
+if(t!=null)return t
+if(u.R.b(a))return J.dK(a).a
+if(Array.isArray(a))return A.a2(a)
+return A.aj(a)},
+a5(a){var t=a.r
+return t==null?a.r=new A.c1(a):t},
+fi(a,b){var t,s,r=b,q=r.length
+if(q===0)return u.F
+if(0>=q)return A.n(r,0)
+t=A.aX(v.typeUniverse,A.cs(r[0]),"@<0>")
+for(s=1;s<q;++s){if(!(s<r.length))return A.n(r,s)
+t=A.d7(v.typeUniverse,t,A.cs(r[s]))}return A.aX(v.typeUniverse,t,a)},
+F(a){return A.a5(A.c2(v.typeUniverse,a,!1))},
+eW(a){var t=this
+t.b=A.fb(t)
+return t.b(a)},
+fb(a){var t,s,r,q,p
+if(a===u.K)return A.f2
+if(A.a7(a))return A.f6
+t=a.w
+if(t===6)return A.eU
+if(t===1)return A.di
+if(t===7)return A.eY
+s=A.fa(a)
+if(s!=null)return s
+if(t===8){r=a.x
+if(a.y.every(A.a7)){a.f="$i"+r
+if(r==="e")return A.f0
+if(a===u.m)return A.f_
+return A.f5}}else if(t===10){q=A.fh(a.x,a.y)
+p=q==null?A.di:q
+return p==null?A.db(p):p}return A.eS},
+fa(a){if(a.w===8){if(a===u.S)return A.dg
+if(a===u.i||a===u.H)return A.f1
+if(a===u.N)return A.f4
+if(a===u.y)return A.cr}return null},
+eV(a){var t=this,s=A.eR
+if(A.a7(t))s=A.eN
+else if(t===u.K)s=A.db
+else if(A.ak(t)){s=A.eT
+if(t===u.t)s=A.eJ
+else if(t===u.w)s=A.dc
+else if(t===u.u)s=A.eG
+else if(t===u.n)s=A.da
+else if(t===u.I)s=A.eI
+else if(t===u.z)s=A.eL}else if(t===u.S)s=A.E
+else if(t===u.N)s=A.S
+else if(t===u.y)s=A.eF
+else if(t===u.H)s=A.eM
+else if(t===u.i)s=A.eH
+else if(t===u.m)s=A.eK
+t.a=s
+return t.a(a)},
+eS(a){var t=this
+if(a==null)return A.ak(t)
+return A.fs(v.typeUniverse,A.fq(a,t),t)},
+eU(a){if(a==null)return!0
+return this.x.b(a)},
+f5(a){var t,s=this
+if(a==null)return A.ak(s)
+t=s.f
+if(a instanceof A.k)return!!a[t]
+return!!J.a6(a)[t]},
+f0(a){var t,s=this
+if(a==null)return A.ak(s)
+if(typeof a!="object")return!1
+if(Array.isArray(a))return!0
+t=s.f
+if(a instanceof A.k)return!!a[t]
+return!!J.a6(a)[t]},
+f_(a){var t=this
+if(a==null)return!1
+if(typeof a=="object"){if(a instanceof A.k)return!!a[t.f]
+return!0}if(typeof a=="function")return!0
+return!1},
+dh(a){if(typeof a=="object"){if(a instanceof A.k)return u.m.b(a)
+return!0}if(typeof a=="function")return!0
+return!1},
+eR(a){var t=this
+if(a==null){if(A.ak(t))return a}else if(t.b(a))return a
+throw A.u(A.dd(a,t),new Error())},
+eT(a){var t=this
+if(a==null||t.b(a))return a
+throw A.u(A.dd(a,t),new Error())},
+dd(a,b){return new A.aT("TypeError: "+A.cZ(a,A.z(b,null)))},
+cZ(a,b){return A.b9(a)+": type '"+A.z(A.cs(a),null)+"' is not a subtype of type '"+b+"'"},
+B(a,b){return new A.aT("TypeError: "+A.cZ(a,b))},
+eY(a){var t=this
+return t.x.b(a)||A.cm(v.typeUniverse,t).b(a)},
+f2(a){return a!=null},
+db(a){if(a!=null)return a
+throw A.u(A.B(a,"Object"),new Error())},
+f6(a){return!0},
+eN(a){return a},
+di(a){return!1},
+cr(a){return!0===a||!1===a},
+eF(a){if(!0===a)return!0
+if(!1===a)return!1
+throw A.u(A.B(a,"bool"),new Error())},
+eG(a){if(!0===a)return!0
+if(!1===a)return!1
+if(a==null)return a
+throw A.u(A.B(a,"bool?"),new Error())},
+eH(a){if(typeof a=="number")return a
+throw A.u(A.B(a,"double"),new Error())},
+eI(a){if(typeof a=="number")return a
+if(a==null)return a
+throw A.u(A.B(a,"double?"),new Error())},
+dg(a){return typeof a=="number"&&Math.floor(a)===a},
+E(a){if(typeof a=="number"&&Math.floor(a)===a)return a
+throw A.u(A.B(a,"int"),new Error())},
+eJ(a){if(typeof a=="number"&&Math.floor(a)===a)return a
+if(a==null)return a
+throw A.u(A.B(a,"int?"),new Error())},
+f1(a){return typeof a=="number"},
+eM(a){if(typeof a=="number")return a
+throw A.u(A.B(a,"num"),new Error())},
+da(a){if(typeof a=="number")return a
+if(a==null)return a
+throw A.u(A.B(a,"num?"),new Error())},
+f4(a){return typeof a=="string"},
+S(a){if(typeof a=="string")return a
+throw A.u(A.B(a,"String"),new Error())},
+dc(a){if(typeof a=="string")return a
+if(a==null)return a
+throw A.u(A.B(a,"String?"),new Error())},
+eK(a){if(A.dh(a))return a
+throw A.u(A.B(a,"JSObject"),new Error())},
+eL(a){if(a==null)return a
+if(A.dh(a))return a
+throw A.u(A.B(a,"JSObject?"),new Error())},
+dj(a,b){var t,s,r
+for(t="",s="",r=0;r<a.length;++r,s=", ")t+=s+A.z(a[r],b)
+return t},
+f9(a,b){var t,s,r,q,p,o,n=a.x,m=a.y
+if(""===n)return"("+A.dj(m,b)+")"
+t=m.length
+s=n.split(",")
+r=s.length-t
+for(q="(",p="",o=0;o<t;++o,p=", "){q+=p
+if(r===0)q+="{"
+q+=A.z(m[o],b)
+if(r>=0)q+=" "+s[r];++r}return q+"})"},
+de(a2,a3,a4){var t,s,r,q,p,o,n,m,l,k,j,i,h,g,f,e,d,c,b,a,a0=", ",a1=null
+if(a4!=null){t=a4.length
+if(a3==null)a3=A.C([],u.s)
+else a1=a3.length
+s=a3.length
+for(r=t;r>0;--r)B.a.t(a3,"T"+(s+r))
+for(q=u.X,p="<",o="",r=0;r<t;++r,o=a0){n=a3.length
+m=n-1-r
+if(!(m>=0))return A.n(a3,m)
+p=p+o+a3[m]
+l=a4[r]
+k=l.w
+if(!(k===2||k===3||k===4||k===5||l===q))p+=" extends "+A.z(l,a3)}p+=">"}else p=""
+q=a2.x
+j=a2.y
+i=j.a
+h=i.length
+g=j.b
+f=g.length
+e=j.c
+d=e.length
+c=A.z(q,a3)
+for(b="",a="",r=0;r<h;++r,a=a0)b+=a+A.z(i[r],a3)
+if(f>0){b+=a+"["
+for(a="",r=0;r<f;++r,a=a0)b+=a+A.z(g[r],a3)
+b+="]"}if(d>0){b+=a+"{"
+for(a="",r=0;r<d;r+=3,a=a0){b+=a
+if(e[r+1])b+="required "
+b+=A.z(e[r+2],a3)+" "+e[r]}b+="}"}if(a1!=null){a3.toString
+a3.length=a1}return p+"("+b+") => "+c},
+z(a,b){var t,s,r,q,p,o,n,m=a.w
+if(m===5)return"erased"
+if(m===2)return"dynamic"
+if(m===3)return"void"
+if(m===1)return"Never"
+if(m===4)return"any"
+if(m===6){t=a.x
+s=A.z(t,b)
+r=t.w
+return(r===11||r===12?"("+s+")":s)+"?"}if(m===7)return"FutureOr<"+A.z(a.x,b)+">"
+if(m===8){q=A.fe(a.x)
+p=a.y
+return p.length>0?q+("<"+A.dj(p,b)+">"):q}if(m===10)return A.f9(a,b)
+if(m===11)return A.de(a,b,null)
+if(m===12)return A.de(a.x,b,a.y)
+if(m===13){o=a.x
+n=b.length
+o=n-1-o
+if(!(o>=0&&o<n))return A.n(b,o)
+return b[o]}return"?"},
+fe(a){var t=A.dt(a)
+if(t!=null)return t
+return"minified:"+a},
+eE(a,b){var t=a.tR[b]
+while(typeof t=="string")t=a.tR[t]
+return t},
+eD(a,b){var t,s,r,q,p,o=a.eT,n=o[b]
+if(n==null)return A.c2(a,b,!1)
+else if(typeof n=="number"){t=n
+s=A.aW(a,5,"#")
+r=A.c3(t)
+for(q=0;q<t;++q)r[q]=s
+p=A.aV(a,b,r)
+o[b]=p
+return p}else return n},
+eC(a,b){return A.d8(a.tR,b)},
+eB(a,b){return A.d8(a.eT,b)},
+c2(a,b,c){var t,s=a.eC,r=s.get(b)
+if(r!=null)return r
+t=A.d6(a,null,b,!1)
+s.set(b,t)
+return t},
+aX(a,b,c){var t,s,r=b.z
+if(r==null)r=b.z=new Map()
+t=r.get(c)
+if(t!=null)return t
+s=A.d6(a,b,c,!0)
+r.set(c,s)
+return s},
+d7(a,b,c){var t,s,r,q=b.Q
+if(q==null)q=b.Q=new Map()
+t=c.as
+s=q.get(t)
+if(s!=null)return s
+r=A.co(a,b,c.w===9?c.y:[c])
+q.set(t,r)
+return r},
+d6(a,b,c,d){return A.eu(A.eo(a,b,c,d))},
+R(a,b){b.a=A.eV
+b.b=A.eW
+return b},
+aW(a,b,c){var t,s,r=a.eC.get(c)
+if(r!=null)return r
+t=new A.D(null,null)
+t.w=b
+t.as=c
+s=A.R(a,t)
+a.eC.set(c,s)
+return s},
+d4(a,b,c){var t,s=b.as+"?",r=a.eC.get(s)
+if(r!=null)return r
+t=A.ez(a,b,s,c)
+a.eC.set(s,t)
+return t},
+ez(a,b,c,d){var t,s,r
+if(d){t=b.w
+s=!0
+if(!A.a7(b))if(!(b===u.P||b===u.T))if(t!==6)s=t===7&&A.ak(b.x)
+if(s)return b
+else if(t===1)return u.P}r=new A.D(null,null)
+r.w=6
+r.x=b
+r.as=c
+return A.R(a,r)},
+d3(a,b,c){var t,s=b.as+"/",r=a.eC.get(s)
+if(r!=null)return r
+t=A.ex(a,b,s,c)
+a.eC.set(s,t)
+return t},
+ex(a,b,c,d){var t,s
+if(d){t=b.w
+if(A.a7(b)||b===u.K)return b
+else if(t===1)return A.aV(a,"cL",[b])
+else if(b===u.P||b===u.T)return u.Q}s=new A.D(null,null)
+s.w=7
+s.x=b
+s.as=c
+return A.R(a,s)},
+eA(a,b){var t,s,r=""+b+"^",q=a.eC.get(r)
+if(q!=null)return q
+t=new A.D(null,null)
+t.w=13
+t.x=b
+t.as=r
+s=A.R(a,t)
+a.eC.set(r,s)
+return s},
+aU(a){var t,s,r,q=a.length
+for(t="",s="",r=0;r<q;++r,s=",")t+=s+a[r].as
+return t},
+ew(a){var t,s,r,q,p,o=a.length
+for(t="",s="",r=0;r<o;r+=3,s=","){q=a[r]
+p=a[r+1]?"!":":"
+t+=s+q+p+a[r+2].as}return t},
+aV(a,b,c){var t,s,r,q=b
+if(c.length>0)q+="<"+A.aU(c)+">"
+t=a.eC.get(q)
+if(t!=null)return t
+s=new A.D(null,null)
+s.w=8
+s.x=b
+s.y=c
+if(c.length>0)s.c=c[0]
+s.as=q
+r=A.R(a,s)
+a.eC.set(q,r)
+return r},
+co(a,b,c){var t,s,r,q,p,o
+if(b.w===9){t=b.x
+s=b.y.concat(c)}else{s=c
+t=b}r=t.as+(";<"+A.aU(s)+">")
+q=a.eC.get(r)
+if(q!=null)return q
+p=new A.D(null,null)
+p.w=9
+p.x=t
+p.y=s
+p.as=r
+o=A.R(a,p)
+a.eC.set(r,o)
+return o},
+d5(a,b,c){var t,s,r="+"+(b+"("+A.aU(c)+")"),q=a.eC.get(r)
+if(q!=null)return q
+t=new A.D(null,null)
+t.w=10
+t.x=b
+t.y=c
+t.as=r
+s=A.R(a,t)
+a.eC.set(r,s)
+return s},
+d2(a,b,c){var t,s,r,q,p,o=b.as,n=c.a,m=n.length,l=c.b,k=l.length,j=c.c,i=j.length,h="("+A.aU(n)
+if(k>0){t=m>0?",":""
+h+=t+"["+A.aU(l)+"]"}if(i>0){t=m>0?",":""
+h+=t+"{"+A.ew(j)+"}"}s=o+(h+")")
+r=a.eC.get(s)
+if(r!=null)return r
+q=new A.D(null,null)
+q.w=11
+q.x=b
+q.y=c
+q.as=s
+p=A.R(a,q)
+a.eC.set(s,p)
+return p},
+cp(a,b,c,d){var t,s=b.as+("<"+A.aU(c)+">"),r=a.eC.get(s)
+if(r!=null)return r
+t=A.ey(a,b,c,s,d)
+a.eC.set(s,t)
+return t},
+ey(a,b,c,d,e){var t,s,r,q,p,o,n,m
+if(e){t=c.length
+s=A.c3(t)
+for(r=0,q=0;q<t;++q){p=c[q]
+if(p.w===1){s[q]=p;++r}}if(r>0){o=A.a4(a,b,s,0)
+n=A.ah(a,c,s,0)
+return A.cp(a,o,n,c!==n)}}m=new A.D(null,null)
+m.w=12
+m.x=b
+m.y=c
+m.as=d
+return A.R(a,m)},
+eo(a,b,c,d){return{u:a,e:b,r:c,s:[],p:0,n:d}},
+eu(a){var t,s,r,q,p,o,n,m=a.r,l=a.s
+for(t=m.length,s=0;s<t;){r=m.charCodeAt(s)
+if(r>=48&&r<=57)s=A.eq(s+1,r,m,l)
+else if((((r|32)>>>0)-97&65535)<26||r===95||r===36||r===124)s=A.d0(a,s,m,l,!1)
+else if(r===46)s=A.d0(a,s,m,l,!0)
+else{++s
+switch(r){case 44:break
+case 58:l.push(!1)
+break
+case 33:l.push(!0)
+break
+case 59:l.push(A.a_(a.u,a.e,l.pop()))
+break
+case 94:l.push(A.eA(a.u,l.pop()))
+break
+case 35:l.push(A.aW(a.u,5,"#"))
+break
+case 64:l.push(A.aW(a.u,2,"@"))
+break
+case 126:l.push(A.aW(a.u,3,"~"))
+break
+case 60:l.push(a.p)
+a.p=l.length
+break
+case 62:A.es(a,l)
+break
+case 38:A.er(a,l)
+break
+case 63:q=a.u
+l.push(A.d4(q,A.a_(q,a.e,l.pop()),a.n))
+break
+case 47:q=a.u
+l.push(A.d3(q,A.a_(q,a.e,l.pop()),a.n))
+break
+case 40:l.push(-3)
+l.push(a.p)
+a.p=l.length
+break
+case 41:A.ep(a,l)
+break
+case 91:l.push(a.p)
+a.p=l.length
+break
+case 93:p=l.splice(a.p)
+A.d1(a.u,a.e,p)
+a.p=l.pop()
+l.push(p)
+l.push(-1)
+break
+case 123:l.push(a.p)
+a.p=l.length
+break
+case 125:p=l.splice(a.p)
+A.ev(a.u,a.e,p)
+a.p=l.pop()
+l.push(p)
+l.push(-2)
+break
+case 43:o=m.indexOf("(",s)
+l.push(m.substring(s,o))
+l.push(-4)
+l.push(a.p)
+a.p=l.length
+s=o+1
+break
+default:throw"Bad character "+r}}}n=l.pop()
+return A.a_(a.u,a.e,n)},
+eq(a,b,c,d){var t,s,r=b-48
+for(t=c.length;a<t;++a){s=c.charCodeAt(a)
+if(!(s>=48&&s<=57))break
+r=r*10+(s-48)}d.push(r)
+return a},
+d0(a,b,c,d,e){var t,s,r,q,p,o,n=b+1
+for(t=c.length;n<t;++n){s=c.charCodeAt(n)
+if(s===46){if(e)break
+e=!0}else{if(!((((s|32)>>>0)-97&65535)<26||s===95||s===36||s===124))r=s>=48&&s<=57
+else r=!0
+if(!r)break}}q=c.substring(b,n)
+if(e){t=a.u
+p=a.e
+if(p.w===9)p=p.x
+o=A.eE(t,p.x)[q]
+if(o==null)A.b_('No "'+q+'" in "'+A.ef(p)+'"')
+d.push(A.aX(t,p,o))}else d.push(q)
+return n},
+es(a,b){var t,s=a.u,r=A.d_(a,b),q=b.pop()
+if(typeof q=="string")b.push(A.aV(s,q,r))
+else{t=A.a_(s,a.e,q)
+switch(t.w){case 11:b.push(A.cp(s,t,r,a.n))
+break
+default:b.push(A.co(s,t,r))
+break}}},
+ep(a,b){var t,s,r,q=a.u,p=b.pop(),o=null,n=null
+if(typeof p=="number")switch(p){case-1:o=b.pop()
+break
+case-2:n=b.pop()
+break
+default:b.push(p)
+break}else b.push(p)
+t=A.d_(a,b)
+p=b.pop()
+switch(p){case-3:p=b.pop()
+if(o==null)o=q.sEA
+if(n==null)n=q.sEA
+s=A.a_(q,a.e,p)
+r=new A.bE()
+r.a=t
+r.b=o
+r.c=n
+b.push(A.d2(q,s,r))
+return
+case-4:b.push(A.d5(q,b.pop(),t))
+return
+default:throw A.d(A.b1("Unexpected state under `()`: "+A.l(p)))}},
+er(a,b){var t=b.pop()
+if(0===t){b.push(A.aW(a.u,1,"0&"))
+return}if(1===t){b.push(A.aW(a.u,4,"1&"))
+return}throw A.d(A.b1("Unexpected extended operation "+A.l(t)))},
+d_(a,b){var t=b.splice(a.p)
+A.d1(a.u,a.e,t)
+a.p=b.pop()
+return t},
+a_(a,b,c){if(typeof c=="string")return A.aV(a,c,a.sEA)
+else if(typeof c=="number"){b.toString
+return A.et(a,b,c)}else return c},
+d1(a,b,c){var t,s=c.length
+for(t=0;t<s;++t)c[t]=A.a_(a,b,c[t])},
+ev(a,b,c){var t,s=c.length
+for(t=2;t<s;t+=3)c[t]=A.a_(a,b,c[t])},
+et(a,b,c){var t,s,r=b.w
+if(r===9){if(c===0)return b.x
+t=b.y
+s=t.length
+if(c<=s)return t[c-1]
+c-=s
+b=b.x
+r=b.w}else if(c===0)return b
+if(r!==8)throw A.d(A.b1("Indexed base must be an interface type"))
+t=b.y
+if(c<=t.length)return t[c-1]
+throw A.d(A.b1("Bad index "+c+" for "+b.h(0)))},
+fs(a,b,c){var t,s=b.d
+if(s==null)s=b.d=new Map()
+t=s.get(c)
+if(t==null){t=A.p(a,b,null,c,null)
+s.set(c,t)}return t},
+p(a,b,c,d,e){var t,s,r,q,p,o,n,m,l,k,j
+if(b===d)return!0
+if(A.a7(d))return!0
+t=b.w
+if(t===4)return!0
+if(A.a7(b))return!1
+if(b.w===1)return!0
+s=t===13
+if(s)if(A.p(a,c[b.x],c,d,e))return!0
+r=d.w
+q=u.P
+if(b===q||b===u.T){if(r===7)return A.p(a,b,c,d.x,e)
+return d===q||d===u.T||r===6}if(d===u.K){if(t===7)return A.p(a,b.x,c,d,e)
+return t!==6}if(t===7){if(!A.p(a,b.x,c,d,e))return!1
+return A.p(a,A.cm(a,b),c,d,e)}if(t===6)return A.p(a,q,c,d,e)&&A.p(a,b.x,c,d,e)
+if(r===7){if(A.p(a,b,c,d.x,e))return!0
+return A.p(a,b,c,A.cm(a,d),e)}if(r===6)return A.p(a,b,c,q,e)||A.p(a,b,c,d.x,e)
+if(s)return!1
+q=t!==11
+if((!q||t===12)&&d===u.Z)return!0
+p=t===10
+if(p&&d===u.L)return!0
+if(r===12){if(b===u.g)return!0
+if(t!==12)return!1
+o=b.y
+n=d.y
+m=o.length
+if(m!==n.length)return!1
+c=c==null?o:o.concat(c)
+e=e==null?n:n.concat(e)
+for(l=0;l<m;++l){k=o[l]
+j=n[l]
+if(!A.p(a,k,c,j,e)||!A.p(a,j,e,k,c))return!1}return A.df(a,b.x,c,d.x,e)}if(r===11){if(b===u.g)return!0
+if(q)return!1
+return A.df(a,b,c,d,e)}if(t===8){if(r!==8)return!1
+return A.eZ(a,b,c,d,e)}if(p&&r===10)return A.f3(a,b,c,d,e)
+return!1},
+df(a2,a3,a4,a5,a6){var t,s,r,q,p,o,n,m,l,k,j,i,h,g,f,e,d,c,b,a,a0,a1
+if(!A.p(a2,a3.x,a4,a5.x,a6))return!1
+t=a3.y
+s=a5.y
+r=t.a
+q=s.a
+p=r.length
+o=q.length
+if(p>o)return!1
+n=o-p
+m=t.b
+l=s.b
+k=m.length
+j=l.length
+if(p+k<o+j)return!1
+for(i=0;i<p;++i){h=r[i]
+if(!A.p(a2,q[i],a6,h,a4))return!1}for(i=0;i<n;++i){h=m[i]
+if(!A.p(a2,q[p+i],a6,h,a4))return!1}for(i=0;i<j;++i){h=m[n+i]
+if(!A.p(a2,l[i],a6,h,a4))return!1}g=t.c
+f=s.c
+e=g.length
+d=f.length
+for(c=0,b=0;b<d;b+=3){a=f[b]
+for(;;){if(c>=e)return!1
+a0=g[c]
+c+=3
+if(a<a0)return!1
+a1=g[c-2]
+if(a0<a){if(a1)return!1
+continue}h=f[b+1]
+if(a1&&!h)return!1
+h=g[c-1]
+if(!A.p(a2,f[b+2],a6,h,a4))return!1
+break}}while(c<e){if(g[c+1])return!1
+c+=3}return!0},
+eZ(a,b,c,d,e){var t,s,r,q,p,o=b.x,n=d.x
+while(o!==n){t=a.tR[o]
+if(t==null)return!1
+if(typeof t=="string"){o=t
+continue}s=t[n]
+if(s==null)return!1
+r=s.length
+q=r>0?new Array(r):v.typeUniverse.sEA
+for(p=0;p<r;++p)q[p]=A.aX(a,b,s[p])
+return A.d9(a,q,null,c,d.y,e)}return A.d9(a,b.y,null,c,d.y,e)},
+d9(a,b,c,d,e,f){var t,s=b.length
+for(t=0;t<s;++t)if(!A.p(a,b[t],d,e[t],f))return!1
+return!0},
+f3(a,b,c,d,e){var t,s=b.y,r=d.y,q=s.length
+if(q!==r.length)return!1
+if(b.x!==d.x)return!1
+for(t=0;t<q;++t)if(!A.p(a,s[t],c,r[t],e))return!1
+return!0},
+ak(a){var t=a.w,s=!0
+if(!(a===u.P||a===u.T))if(!A.a7(a))if(t!==6)s=t===7&&A.ak(a.x)
+return s},
+a7(a){var t=a.w
+return t===2||t===3||t===4||t===5||a===u.X},
+d8(a,b){var t,s,r=Object.keys(b),q=r.length
+for(t=0;t<q;++t){s=r[t]
+a[s]=b[s]}},
+c3(a){return a>0?new Array(a):v.typeUniverse.sEA},
+D:function D(a,b){var _=this
+_.a=a
+_.b=b
+_.r=_.f=_.d=_.c=null
+_.w=0
+_.as=_.Q=_.z=_.y=_.x=null},
+bE:function bE(){this.c=this.b=this.a=null},
+c1:function c1(a){this.a=a},
+bD:function bD(){},
+aT:function aT(a){this.a=a},
+e3(a,b,c){return b.i("@<0>").D(c).i("cQ<1,2>").a(A.fk(a,new A.aw(b.i("@<0>").D(c).i("aw<1,2>"))))},
+cR(a){var t,s
+if(A.cy(a))return"{...}"
+t=new A.af("")
+try{s={}
+B.a.t($.A,a)
+t.a+="{"
+s.a=!0
+a.J(0,new A.bQ(s,t))
+t.a+="}"}finally{if(0>=$.A.length)return A.n($.A,-1)
+$.A.pop()}s=t.a
+return s.charCodeAt(0)==0?s:s},
+f:function f(){},
+w:function w(){},
+bQ:function bQ(a,b){this.a=a
+this.b=b},
+f8(a,b){var t,s,r,q=null
+try{q=JSON.parse(a)}catch(s){t=A.dv(s)
+r=String(t)
+throw A.d(new A.bK(r))}r=A.c4(q)
+return r},
+c4(a){var t
+if(a==null)return null
+if(typeof a!="object")return a
+if(!Array.isArray(a))return new A.bF(a,Object.create(null))
+for(t=0;t<a.length;++t)a[t]=A.c4(a[t])
+return a},
+cP(a,b,c){return new A.ax(a,b)},
+eP(a){return a.aq()},
+em(a,b){return new A.bY(a,[],A.fg())},
+en(a,b,c){var t,s=new A.af(""),r=A.em(s,b)
+r.O(a)
+t=s.a
+return t.charCodeAt(0)==0?t:t},
+bF:function bF(a,b){this.a=a
+this.b=b
+this.c=null},
+bG:function bG(a){this.a=a},
+b3:function b3(){},
+b5:function b5(){},
+ax:function ax(a,b){this.a=a
+this.b=b},
+bg:function bg(a,b){this.a=a
+this.b=b},
+bM:function bM(){},
+bO:function bO(a){this.b=a},
+bN:function bN(a){this.a=a},
+bZ:function bZ(){},
+c_:function c_(a,b){this.a=a
+this.b=b},
+bY:function bY(a,b,c){this.c=a
+this.a=b
+this.b=c},
+e4(a,b,c){var t,s
+if(a>4294967295)A.b_(A.aG(a,0,4294967295,"length",null))
+t=A.C(new Array(a),c.i("q<0>"))
+t.$flags=1
+s=t
+return s},
+e5(a,b,c){var t,s,r=A.C([],c.i("q<0>"))
+for(t=a.length,s=0;s<a.length;a.length===t||(0,A.dr)(a),++s)B.a.t(r,c.a(a[s]))
+r.$flags=1
+return r},
+cW(a,b,c){var t=J.bH(b)
+if(!t.m())return a
+if(c.length===0){do a+=A.l(t.gp())
+while(t.m())}else{a+=A.l(t.gp())
+while(t.m())a=a+c+A.l(t.gp())}return a},
+b7(a,b){var t="microsecond"
+if(b<0||b>999)throw A.d(A.aG(b,0,999,t,null))
+if(a<-864e13||a>864e13)throw A.d(A.aG(a,-864e13,864e13,"millisecondsSinceEpoch",null))
+if(a===864e13&&b!==0)throw A.d(A.cE(b,t,"Time including microseconds is outside valid range"))
+return a},
+dT(a){var t=Math.abs(a),s=a<0?"-":""
+if(t>=1000)return""+a
+if(t>=100)return s+"0"+t
+if(t>=10)return s+"00"+t
+return s+"000"+t},
+cK(a){if(a>=100)return""+a
+if(a>=10)return"0"+a
+return"00"+a},
+b6(a){if(a>=10)return""+a
+return"0"+a},
+dU(a,b,c){return new A.b8(a+1000*b+6e7*c)},
+b9(a){if(typeof a=="number"||A.cr(a)||a==null)return J.al(a)
+if(typeof a=="string")return JSON.stringify(a)
+return A.cU(a)},
+b1(a){return new A.b0(a)},
+bJ(a){return new A.K(!1,null,null,a)},
+cE(a,b,c){return new A.K(!0,a,b,c)},
+aG(a,b,c,d,e){return new A.aF(b,c,!0,a,d,"Invalid value")},
+ee(a,b,c){if(0>a||a>c)throw A.d(A.aG(a,0,c,"start",null))
+if(b!=null){if(a>b||b>c)throw A.d(A.aG(b,a,c,"end",null))
+return b}return c},
+ed(a,b){return a},
+cM(a,b,c,d){return new A.ba(b,!0,a,d,"Index out of range")},
+el(a){return new A.aL(a)},
+cY(a){return new A.bA(a)},
+an(a){return new A.b4(a)},
+e0(a,b,c){var t,s
+if(A.cy(a)){if(b==="("&&c===")")return"(...)"
+return b+"..."+c}t=A.C([],u.s)
+B.a.t($.A,a)
+try{A.f7(a,t)}finally{if(0>=$.A.length)return A.n($.A,-1)
+$.A.pop()}s=A.cW(b,u.U.a(t),", ")+c
+return s.charCodeAt(0)==0?s:s},
+cN(a,b,c){var t,s
+if(A.cy(a))return b+"..."+c
+t=new A.af(b)
+B.a.t($.A,a)
+try{s=t
+s.a=A.cW(s.a,a,", ")}finally{if(0>=$.A.length)return A.n($.A,-1)
+$.A.pop()}t.a+=c
+s=t.a
+return s.charCodeAt(0)==0?s:s},
+f7(a,b){var t,s,r,q,p,o,n,m=a.gu(a),l=0,k=0
+for(;;){if(!(l<80||k<3))break
+if(!m.m())return
+t=A.l(m.gp())
+B.a.t(b,t)
+l+=t.length+2;++k}if(!m.m()){if(k<=5)return
+if(0>=b.length)return A.n(b,-1)
+s=b.pop()
+if(0>=b.length)return A.n(b,-1)
+r=b.pop()}else{q=m.gp();++k
+if(!m.m()){if(k<=4){B.a.t(b,A.l(q))
+return}s=A.l(q)
+if(0>=b.length)return A.n(b,-1)
+r=b.pop()
+l+=s.length+2}else{p=m.gp();++k
+for(;m.m();q=p,p=o){o=m.gp();++k
+if(k>100){for(;;){if(!(l>75&&k>3))break
+if(0>=b.length)return A.n(b,-1)
+l-=b.pop().length+2;--k}B.a.t(b,"...")
+return}}r=A.l(q)
+s=A.l(p)
+l+=s.length+r.length+4}}if(k>b.length+2){l+=5
+n="..."}else n=null
+for(;;){if(!(l>80&&b.length>3))break
+if(0>=b.length)return A.n(b,-1)
+l-=b.pop().length+2
+if(n==null){l+=5
+n="..."}}if(n!=null)B.a.t(b,n)
+B.a.t(b,r)
+B.a.t(b,s)},
+cS(a,b,c,d){var t
+if(B.d===c){t=B.b.gl(a)
+b=J.G(b)
+return A.cn(A.P(A.P($.ch(),t),b))}if(B.d===d){t=B.b.gl(a)
+b=J.G(b)
+c=J.G(c)
+return A.cn(A.P(A.P(A.P($.ch(),t),b),c))}t=B.b.gl(a)
+b=J.G(b)
+c=J.G(c)
+d=J.G(d)
+d=A.cn(A.P(A.P(A.P(A.P($.ch(),t),b),c),d))
+return d},
+r:function r(a,b,c){this.a=a
+this.b=b
+this.c=c},
+b8:function b8(a){this.a=a},
+bW:function bW(){},
+j:function j(){},
+b0:function b0(a){this.a=a},
+aJ:function aJ(){},
+K:function K(a,b,c,d){var _=this
+_.a=a
+_.b=b
+_.c=c
+_.d=d},
+aF:function aF(a,b,c,d,e,f){var _=this
+_.e=a
+_.f=b
+_.a=c
+_.b=d
+_.c=e
+_.d=f},
+ba:function ba(a,b,c,d,e){var _=this
+_.f=a
+_.a=b
+_.b=c
+_.c=d
+_.d=e},
+aL:function aL(a){this.a=a},
+bA:function bA(a){this.a=a},
+bx:function bx(a){this.a=a},
+b4:function b4(a){this.a=a},
+bs:function bs(){},
+aI:function aI(){},
+bK:function bK(a){this.a=a},
+b:function b(){},
+aD:function aD(){},
+k:function k(){},
+af:function af(a){this.a=a},
+fu(){var t,s=new A.cf()
+if(typeof s=="function")A.b_(A.bJ("Attempting to rewrap a JS function."))
+t=function(a,b){return function(c){return a(b,c,arguments.length)}}(A.eO,s)
+t[$.cA()]=s
+v.G.registerDemo(t)},
+cf:function cf(){},
+c5(a){if(a<0||a>5256e3)throw A.d(A.cE(a,"minutes",null))
+return A.dU(0,0,a)},
+fj(b9,c0){var t,s,r,q,p,o,n,m,l,k,j,i,h,g,f,e,d,c,b,a,a0,a1,a2,a3,a4,a5,a6,a7,a8,a9,b0,b1,b2,b3,b4,b5,b6,b7=null,b8=b9.a
+if(B.c.al(b8).length===0)throw A.d(A.bJ("Missing venue ID"))
+t=c0.K()
+s=A.c5(b9.c)
+r=A.c5(b9.d)
+q=A.c5(b9.e)
+p=A.c5(b9.f)
+o=s.a
+n=t.C(o)
+for(m=A.dX(b9.b,0,u.v),l=J.bH(m.a),k=m.b,m=new A.W(l,k,A.T(m).i("W<1>")),j=p.a,o=0-o,i=r.a,h=q.a,g=0-i,f=0-(h+j+i),e=u.M,d=n.a,c=n.b,b=b7;m.m();){a=m.c
+a0=(a>=0?new A.a1(k+a,l.gp()):A.b_(A.cj())).b
+a1=a0.a.K()
+a=a0.b
+a2=a.K()
+a3=a0.c.K()
+a4=a.K()
+a=a1.a
+a5=a2.a
+if(a>=a5)a6=a===a5&&a1.b<a2.b
+else a6=!0
+a7=!0
+if(a6){a6=a3.a
+if(a6>=a)a8=a6===a&&a3.b<a1.b
+else a8=!0
+if(!a8){if(a6<=a5)a6=a6===a5&&a3.b>a2.b
+else a6=!0
+if(!a6){a6=a4.a
+if(a6>=a)a8=a6===a&&a4.b<a1.b
+else a8=!0
+if(!a8)if(a6<=a5)a6=a6===a5&&a4.b>a2.b
+else a6=a7
+else a6=a7}else a6=a7}else a6=a7}else a6=a7
+if(a6)throw A.d(A.bJ("Invalid service window"))
+if(d>=a)a6=d===a&&c<a1.b
+else a6=!0
+a9=a6?a1:n
+b0=a9.C(i)
+b1=b0.C(h)
+b2=B.a.ak(A.C([a3,a4.C(g),a2.C(f)],e),new A.c9())
+a6=b2.a
+if(a6>=a)a=a6===a&&b2.b<a1.b
+else a=!0
+b3=a?b7:b2.C(o)
+a=a9.a
+a6=a3.a
+if(a<=a6)a=a===a6&&a9.b>a3.b
+else a=!0
+if(a)b4=B.O
+else{a=b0.a
+a6=a4.a
+if(a<=a6)a=a===a6&&b0.b>a4.b
+else a=!0
+if(a)b4=B.M
+else{a=b1.C(j)
+a6=a.a
+if(a6<=a5)a=a6===a5&&a.b>a2.b
+else a=!0
+a=a?B.N:B.e
+b4=a}}b5=new A.bC(b8,b4,n,b1,b3)
+a=!0
+if(b!=null){a5=b4===B.e
+if(a5){a6=!0
+if(b.b===B.e){a7=b.f
+a8=b1.a
+b6=a7.a
+if(a8>=b6)a6=a8===b6&&b1.b<a7.b}}else a6=!1
+if(!a6)if(!a5)if(b.b!==B.e)if(b3!=null){a5=b.r
+if(a5!=null){a6=b3.a
+a7=a5.a
+if(a6<=a7)a=a6===a7&&b3.b>a5.b}}else a=!1
+else a=!1
+else a=!1}if(a)b=b5}return b==null?new A.bC(b8,B.L,n,b7,b7):b},
+aM:function aM(a,b,c){this.a=a
+this.b=b
+this.c=c},
+bV:function bV(a,b,c,d,e,f){var _=this
+_.a=a
+_.b=b
+_.c=c
+_.d=d
+_.e=e
+_.f=f},
+Z:function Z(a,b,c){this.c=a
+this.a=b
+this.b=c},
+bC:function bC(a,b,c,d,e){var _=this
+_.a=a
+_.b=b
+_.c=c
+_.f=d
+_.r=e},
+c9:function c9(){},
+dt(a){return v.mangledGlobalNames[a]},
+fx(a){throw A.u(new A.bh("Field '"+a+"' has been assigned during initialization."),new Error())},
+eO(a,b,c){u.Z.a(a)
+if(A.E(c)>=1)return a.$1(b)
+return a.$0()}},B={}
+var w=[A,J,B]
+var $={}
+A.ck.prototype={}
+J.bb.prototype={
+B(a,b){return a===b},
+gl(a){return A.bu(a)},
+h(a){return"Instance of '"+A.bv(a)+"'"},
+gn(a){return A.a5(A.cq(this))}}
+J.bd.prototype={
+h(a){return String(a)},
+gl(a){return a?519018:218159},
+gn(a){return A.a5(u.y)},
+$ii:1,
+$ic6:1}
+J.ar.prototype={
+B(a,b){return null==b},
+h(a){return"null"},
+gl(a){return 0},
+$ii:1}
+J.au.prototype={$io:1}
+J.O.prototype={
+gl(a){return 0},
+h(a){return String(a)}}
+J.bt.prototype={}
+J.aK.prototype={}
+J.N.prototype={
+h(a){var t=a[$.dw()]
+if(t==null)t=a[$.cA()]
+if(t==null)return this.a5(a)
+return"JavaScript function for "+J.al(t)},
+$iab:1}
+J.at.prototype={
+gl(a){return 0},
+h(a){return String(a)}}
+J.av.prototype={
+gl(a){return 0},
+h(a){return String(a)}}
+J.q.prototype={
+N(a,b){return new A.H(a,A.a2(a).i("@<1>").D(b).i("H<1,2>"))},
+t(a,b){A.a2(a).c.a(b)
+a.$flags&1&&A.ds(a,29)
+a.push(b)},
+ak(a,b){var t,s,r
+A.a2(a).i("1(1,1)").a(b)
+t=a.length
+if(t===0)throw A.d(A.cj())
+if(0>=t)return A.n(a,0)
+s=a[0]
+for(r=1;r<t;++r){s=b.$2(s,a[r])
+if(t!==a.length)throw A.d(A.an(a))}return s},
+A(a,b){if(!(b<a.length))return A.n(a,b)
+return a[b]},
+gq(a){return a.length===0},
+gG(a){return a.length!==0},
+h(a){return A.cN(a,"[","]")},
+gu(a){return new J.U(a,a.length,A.a2(a).i("U<1>"))},
+gl(a){return A.bu(a)},
+gk(a){return a.length},
+j(a,b){if(!(b>=0&&b<a.length))throw A.d(A.c7(a,b))
+return a[b]},
+F(a,b,c){A.a2(a).c.a(c)
+a.$flags&2&&A.ds(a)
+if(!(b>=0&&b<a.length))throw A.d(A.c7(a,b))
+a[b]=c},
+$ic:1,
+$ib:1,
+$ie:1}
+J.bc.prototype={
+am(a){var t,s,r
+if(!Array.isArray(a))return null
+t=a.$flags|0
+if((t&4)!==0)s="const, "
+else if((t&2)!==0)s="unmodifiable, "
+else s=(t&1)!==0?"fixed, ":""
+r="Instance of '"+A.bv(a)+"'"
+if(s==="")return r
+return r+" ("+s+"length: "+a.length+")"}}
+J.bL.prototype={}
+J.U.prototype={
+gp(){var t=this.d
+return t==null?this.$ti.c.a(t):t},
+m(){var t,s=this,r=s.a,q=r.length
+if(s.b!==q){r=A.dr(r)
+throw A.d(r)}t=s.c
+if(t>=q){s.d=null
+return!1}s.d=r[t]
+s.c=t+1
+return!0},
+$iM:1}
+J.as.prototype={
+h(a){if(a===0&&1/a<0)return"-0.0"
+else return""+a},
+gl(a){var t,s,r,q,p=a|0
+if(a===p)return p&536870911
+t=Math.abs(a)
+s=Math.log(t)/0.6931471805599453|0
+r=Math.pow(2,s)
+q=t<1?t/r:r/t
+return((q*9007199254740992|0)+(q*3542243181176521|0))*599197+s*1259&536870911},
+W(a,b){var t=a%b
+if(t===0)return 0
+if(t>0)return t
+return t+b},
+I(a,b){return(a|0)===a?a/b|0:this.ac(a,b)},
+ac(a,b){var t=a/b
+if(t>=-2147483648&&t<=2147483647)return t|0
+if(t>0){if(t!==1/0)return Math.floor(t)}else if(t>-1/0)return Math.ceil(t)
+throw A.d(A.el("Result of truncating division is "+A.l(t)+": "+A.l(a)+" ~/ "+b))},
+a_(a,b){var t
+if(a>0)t=this.ab(a,b)
+else{t=b>31?31:b
+t=a>>t>>>0}return t},
+ab(a,b){return b>31?0:a>>>b},
+gn(a){return A.a5(u.H)},
+$ih:1,
+$ia8:1}
+J.aq.prototype={
+gn(a){return A.a5(u.S)},
+$ii:1,
+$ia:1}
+J.be.prototype={
+gn(a){return A.a5(u.i)},
+$ii:1}
+J.ac.prototype={
+L(a,b,c){return a.substring(b,A.ee(b,c,a.length))},
+al(a){var t,s,r,q=a.trim(),p=q.length
+if(p===0)return q
+if(0>=p)return A.n(q,0)
+if(q.charCodeAt(0)===133){t=J.e1(q,1)
+if(t===p)return""}else t=0
+s=p-1
+if(!(s>=0))return A.n(q,s)
+r=q.charCodeAt(s)===133?J.e2(q,s):p
+if(t===0&&r===p)return q
+return q.substring(t,r)},
+a4(a,b){var t,s
+if(0>=b)return""
+if(b===1||a.length===0)return a
+if(b!==b>>>0)throw A.d(B.r)
+for(t=a,s="";;){if((b&1)===1)s=t+s
+b=b>>>1
+if(b===0)break
+t+=t}return s},
+aj(a,b,c){var t=b-a.length
+if(t<=0)return a
+return this.a4(c,t)+a},
+h(a){return a},
+gl(a){var t,s,r
+for(t=a.length,s=0,r=0;r<t;++r){s=s+a.charCodeAt(r)&536870911
+s=s+((s&524287)<<10)&536870911
+s^=s>>6}s=s+((s&67108863)<<3)&536870911
+s^=s>>11
+return s+((s&16383)<<15)&536870911},
+gn(a){return A.a5(u.N)},
+gk(a){return a.length},
+$ii:1,
+$im:1}
+A.Q.prototype={
+gu(a){return new A.am(J.bH(this.gE()),A.T(this).i("am<1,2>"))},
+gk(a){return J.bI(this.gE())},
+gq(a){return J.cC(this.gE())},
+gG(a){return J.cD(this.gE())},
+A(a,b){return A.T(this).y[1].a(J.cB(this.gE(),b))},
+h(a){return J.al(this.gE())}}
+A.am.prototype={
+m(){return this.a.m()},
+gp(){return this.$ti.y[1].a(this.a.gp())},
+$iM:1}
+A.V.prototype={
+gE(){return this.a}}
+A.aO.prototype={$ic:1}
+A.aN.prototype={
+j(a,b){return this.$ti.y[1].a(J.dI(this.a,b))},
+$ic:1,
+$ie:1}
+A.H.prototype={
+N(a,b){return new A.H(this.a,this.$ti.i("@<1>").D(b).i("H<1,2>"))},
+gE(){return this.a}}
+A.bh.prototype={
+h(a){return"LateInitializationError: "+this.a}}
+A.bS.prototype={}
+A.c.prototype={}
+A.Y.prototype={
+gu(a){var t=this
+return new A.I(t,t.gk(t),A.T(t).i("I<Y.E>"))},
+gq(a){return this.gk(this)===0}}
+A.I.prototype={
+gp(){var t=this.d
+return t==null?this.$ti.c.a(t):t},
+m(){var t,s=this,r=s.a,q=J.cv(r),p=q.gk(r)
+if(s.b!==p)throw A.d(A.an(r))
+t=s.c
+if(t>=p){s.d=null
+return!1}s.d=q.A(r,t);++s.c
+return!0},
+$iM:1}
+A.ap.prototype={
+gk(a){return J.bI(this.a)},
+gq(a){return J.cC(this.a)},
+gG(a){return J.cD(this.a)},
+A(a,b){return new A.a1(b+this.b,J.cB(this.a,b))},
+gu(a){return new A.W(J.bH(this.a),this.b,A.T(this).i("W<1>"))}}
+A.ao.prototype={$ic:1}
+A.W.prototype={
+m(){if(++this.c>=0&&this.a.m())return!0
+this.c=-2
+return!1},
+gp(){var t=this.c
+return t>=0?new A.a1(this.b+t,this.a.gp()):A.b_(A.cj())},
+$iM:1}
+A.v.prototype={}
+A.aY.prototype={}
+A.a1.prototype={$r:"+(1,2)",$s:1}
+A.aH.prototype={}
+A.bT.prototype={
+v(a){var t,s,r=this,q=new RegExp(r.a).exec(a)
+if(q==null)return null
+t=Object.create(null)
+s=r.b
+if(s!==-1)t.arguments=q[s+1]
+s=r.c
+if(s!==-1)t.argumentsExpr=q[s+1]
+s=r.d
+if(s!==-1)t.expr=q[s+1]
+s=r.e
+if(s!==-1)t.method=q[s+1]
+s=r.f
+if(s!==-1)t.receiver=q[s+1]
+return t}}
+A.aE.prototype={
+h(a){return"Null check operator used on a null value"}}
+A.bf.prototype={
+h(a){var t,s=this,r="NoSuchMethodError: method not found: '",q=s.b
+if(q==null)return"NoSuchMethodError: "+s.a
+t=s.c
+if(t==null)return r+q+"' ("+s.a+")"
+return r+q+"' on '"+t+"' ("+s.a+")"}}
+A.bB.prototype={
+h(a){var t=this.a
+return t.length===0?"Error":"Error: "+t}}
+A.bR.prototype={
+h(a){return"Throw of null ('"+(this.a===null?"null":"undefined")+"' from JavaScript)"}}
+A.L.prototype={
+h(a){var t=this.constructor,s=t==null?null:t.name
+return"Closure '"+A.du(s==null?"unknown":s)+"'"},
+$iab:1,
+gap(){return this},
+$C:"$1",
+$R:1,
+$D:null}
+A.b2.prototype={$C:"$2",$R:2}
+A.bz.prototype={}
+A.by.prototype={
+h(a){var t=this.$static_name
+if(t==null)return"Closure of unknown static method"
+return"Closure '"+A.du(t)+"'"}}
+A.aa.prototype={
+B(a,b){if(b==null)return!1
+if(this===b)return!0
+if(!(b instanceof A.aa))return!1
+return this.$_target===b.$_target&&this.a===b.a},
+gl(a){return(A.dn(this.a)^A.bu(this.$_target))>>>0},
+h(a){return"Closure '"+this.$_name+"' of "+("Instance of '"+A.bv(this.a)+"'")}}
+A.bw.prototype={
+h(a){return"RuntimeError: "+this.a}}
+A.aw.prototype={
+gk(a){return this.a},
+gq(a){return this.a===0},
+gH(){return new A.X(this,this.$ti.i("X<1>"))},
+j(a,b){var t,s,r,q,p=null
+if(typeof b=="string"){t=this.b
+if(t==null)return p
+s=t[b]
+r=s==null?p:s.b
+return r}else if(typeof b=="number"&&(b&0x3fffffff)===b){q=this.c
+if(q==null)return p
+s=q[b]
+r=s==null?p:s.b
+return r}else return this.ah(b)},
+ah(a){var t,s,r=this.d
+if(r==null)return null
+t=this.a9(r,a)
+s=this.a1(t,a)
+if(s<0)return null
+return t[s].b},
+F(a,b,c){var t,s,r,q,p,o,n=this,m=n.$ti
+m.c.a(b)
+m.y[1].a(c)
+if(typeof b=="string"){t=n.b
+n.X(t==null?n.b=n.T():t,b,c)}else if(typeof b=="number"&&(b&0x3fffffff)===b){s=n.c
+n.X(s==null?n.c=n.T():s,b,c)}else{r=n.d
+if(r==null)r=n.d=n.T()
+q=J.G(b)&1073741823
+p=r[q]
+if(p==null)r[q]=[n.U(b,c)]
+else{o=n.a1(p,b)
+if(o>=0)p[o].b=c
+else p.push(n.U(b,c))}}},
+J(a,b){var t,s,r=this
+r.$ti.i("~(1,2)").a(b)
+t=r.e
+s=r.r
+while(t!=null){b.$2(t.a,t.b)
+if(s!==r.r)throw A.d(A.an(r))
+t=t.c}},
+X(a,b,c){var t,s=this.$ti
+s.c.a(b)
+s.y[1].a(c)
+t=a[b]
+if(t==null)a[b]=this.U(b,c)
+else t.b=c},
+U(a,b){var t=this,s=t.$ti,r=new A.bP(s.c.a(a),s.y[1].a(b))
+if(t.e==null)t.e=t.f=r
+else t.f=t.f.c=r;++t.a
+t.r=t.r+1&1073741823
+return r},
+a9(a,b){return a[J.G(b)&1073741823]},
+a1(a,b){var t,s
+if(a==null)return-1
+t=a.length
+for(s=0;s<t;++s)if(J.ci(a[s].a,b))return s
+return-1},
+h(a){return A.cR(this)},
+T(){var t=Object.create(null)
+t["<non-identifier-key>"]=t
+delete t["<non-identifier-key>"]
+return t},
+$icQ:1}
+A.bP.prototype={}
+A.X.prototype={
+gk(a){return this.a.a},
+gq(a){return this.a.a===0},
+gu(a){var t=this.a
+return new A.ay(t,t.r,t.e,this.$ti.i("ay<1>"))}}
+A.ay.prototype={
+gp(){return this.d},
+m(){var t,s=this,r=s.a
+if(s.b!==r.r)throw A.d(A.an(r))
+t=s.c
+if(t==null){s.d=null
+return!1}else{s.d=t.a
+s.c=t.c
+return!0}},
+$iM:1}
+A.cb.prototype={
+$1(a){return this.a(a)},
+$S:0}
+A.cc.prototype={
+$2(a,b){return this.a(a,b)},
+$S:2}
+A.cd.prototype={
+$1(a){return this.a(A.S(a))},
+$S:3}
+A.a0.prototype={
+h(a){return this.a0(!1)},
+a0(a){var t,s,r,q,p,o=this.a8(),n=this.Y(),m=(a?"Record ":"")+"("
+for(t=o.length,s="",r=0;r<t;++r,s=", "){m+=s
+q=o[r]
+if(typeof q=="string")m=m+q+": "
+if(!(r<n.length))return A.n(n,r)
+p=n[r]
+m=a?m+A.cU(p):m+A.l(p)}m+=")"
+return m.charCodeAt(0)==0?m:m},
+a8(){var t,s=this.$s
+while($.c0.length<=s)B.a.t($.c0,null)
+t=$.c0[s]
+if(t==null){t=this.a6()
+B.a.F($.c0,s,t)}return t},
+a6(){var t,s,r,q=this.$r,p=q.indexOf("("),o=q.substring(1,p),n=q.substring(p),m=n==="()"?0:n.replace(/[^,]/g,"").length+1,l=A.C(new Array(m),u.f)
+for(t=0;t<m;++t)l[t]=t
+if(o!==""){s=o.split(",")
+t=s.length
+for(r=m;t>0;){--r;--t
+B.a.F(l,r,s[t])}}l=A.e5(l,!1,u.K)
+l.$flags=3
+return l}}
+A.ag.prototype={
+Y(){return[this.a,this.b]},
+B(a,b){if(b==null)return!1
+return b instanceof A.ag&&this.$s===b.$s&&J.ci(this.a,b.a)&&J.ci(this.b,b.b)},
+gl(a){return A.cS(this.$s,this.a,this.b,B.d)}}
+A.ad.prototype={
+gn(a){return B.z},
+$ii:1}
+A.aB.prototype={}
+A.bj.prototype={
+gn(a){return B.A},
+$ii:1}
+A.ae.prototype={
+gk(a){return a.length},
+$ix:1}
+A.az.prototype={
+j(a,b){A.a3(b,a,a.length)
+return a[b]},
+$ic:1,
+$ib:1,
+$ie:1}
+A.aA.prototype={$ic:1,$ib:1,$ie:1}
+A.bk.prototype={
+gn(a){return B.B},
+$ii:1}
+A.bl.prototype={
+gn(a){return B.C},
+$ii:1}
+A.bm.prototype={
+gn(a){return B.D},
+j(a,b){A.a3(b,a,a.length)
+return a[b]},
+$ii:1}
+A.bn.prototype={
+gn(a){return B.E},
+j(a,b){A.a3(b,a,a.length)
+return a[b]},
+$ii:1}
+A.bo.prototype={
+gn(a){return B.F},
+j(a,b){A.a3(b,a,a.length)
+return a[b]},
+$ii:1}
+A.bp.prototype={
+gn(a){return B.H},
+j(a,b){A.a3(b,a,a.length)
+return a[b]},
+$ii:1}
+A.bq.prototype={
+gn(a){return B.I},
+j(a,b){A.a3(b,a,a.length)
+return a[b]},
+$ii:1}
+A.aC.prototype={
+gn(a){return B.J},
+gk(a){return a.length},
+j(a,b){A.a3(b,a,a.length)
+return a[b]},
+$ii:1}
+A.br.prototype={
+gn(a){return B.K},
+gk(a){return a.length},
+j(a,b){A.a3(b,a,a.length)
+return a[b]},
+$ii:1}
+A.aP.prototype={}
+A.aQ.prototype={}
+A.aR.prototype={}
+A.aS.prototype={}
+A.D.prototype={
+i(a){return A.aX(v.typeUniverse,this,a)},
+D(a){return A.d7(v.typeUniverse,this,a)}}
+A.bE.prototype={}
+A.c1.prototype={
+h(a){return A.z(this.a,null)}}
+A.bD.prototype={
+h(a){return this.a}}
+A.aT.prototype={}
+A.f.prototype={
+gu(a){return new A.I(a,this.gk(a),A.aj(a).i("I<f.E>"))},
+A(a,b){return this.j(a,b)},
+gq(a){return this.gk(a)===0},
+gG(a){return!this.gq(a)},
+N(a,b){return new A.H(a,A.aj(a).i("@<f.E>").D(b).i("H<1,2>"))},
+h(a){return A.cN(a,"[","]")}}
+A.w.prototype={
+J(a,b){var t,s,r,q=A.T(this)
+q.i("~(w.K,w.V)").a(b)
+for(t=this.gH(),t=t.gu(t),q=q.i("w.V");t.m();){s=t.gp()
+r=this.j(0,s)
+b.$2(s,r==null?q.a(r):r)}},
+gk(a){var t=this.gH()
+return t.gk(t)},
+gq(a){var t=this.gH()
+return t.gq(t)},
+h(a){return A.cR(this)},
+$ibi:1}
+A.bQ.prototype={
+$2(a,b){var t,s=this.a
+if(!s.a)this.b.a+=", "
+s.a=!1
+s=this.b
+t=A.l(a)
+s.a=(s.a+=t)+": "
+t=A.l(b)
+s.a+=t},
+$S:1}
+A.bF.prototype={
+j(a,b){var t,s=this.b
+if(s==null)return this.c.j(0,b)
+else if(typeof b!="string")return null
+else{t=s[b]
+return typeof t=="undefined"?this.aa(b):t}},
+gk(a){return this.b==null?this.c.a:this.M().length},
+gq(a){return this.gk(0)===0},
+gH(){if(this.b==null){var t=this.c
+return new A.X(t,t.$ti.i("X<1>"))}return new A.bG(this)},
+J(a,b){var t,s,r,q,p=this
+u.x.a(b)
+if(p.b==null)return p.c.J(0,b)
+t=p.M()
+for(s=0;s<t.length;++s){r=t[s]
+q=p.b[r]
+if(typeof q=="undefined"){q=A.c4(p.a[r])
+p.b[r]=q}b.$2(r,q)
+if(t!==p.c)throw A.d(A.an(p))}},
+M(){var t=u.V.a(this.c)
+if(t==null)t=this.c=A.C(Object.keys(this.a),u.s)
+return t},
+aa(a){var t
+if(!Object.prototype.hasOwnProperty.call(this.a,a))return null
+t=A.c4(this.a[a])
+return this.b[a]=t}}
+A.bG.prototype={
+gk(a){return this.a.gk(0)},
+A(a,b){var t=this.a
+if(t.b==null)t=t.gH().A(0,b)
+else{t=t.M()
+if(!(b<t.length))return A.n(t,b)
+t=t[b]}return t},
+gu(a){var t=this.a
+if(t.b==null){t=t.gH()
+t=t.gu(t)}else{t=t.M()
+t=new J.U(t,t.length,A.a2(t).i("U<1>"))}return t}}
+A.b3.prototype={}
+A.b5.prototype={}
+A.ax.prototype={
+h(a){var t=A.b9(this.a)
+return(this.b!=null?"Converting object to an encodable object failed:":"Converting object did not return an encodable object:")+" "+t}}
+A.bg.prototype={
+h(a){return"Cyclic error in JSON stringify"}}
+A.bM.prototype={
+ad(a,b){var t=A.f8(a,this.gae().a)
+return t},
+af(a,b){var t=A.en(a,this.gag().b,null)
+return t},
+gag(){return B.y},
+gae(){return B.x}}
+A.bO.prototype={}
+A.bN.prototype={}
+A.bZ.prototype={
+a3(a){var t,s,r,q,p,o,n=a.length
+for(t=this.c,s=0,r=0;r<n;++r){q=a.charCodeAt(r)
+if(q>92){if(q>=55296){p=q&64512
+if(p===55296){o=r+1
+o=!(o<n&&(a.charCodeAt(o)&64512)===56320)}else o=!1
+if(!o)if(p===56320){p=r-1
+p=!(p>=0&&(a.charCodeAt(p)&64512)===55296)}else p=!1
+else p=!0
+if(p){if(r>s)t.a+=B.c.L(a,s,r)
+s=r+1
+p=A.t(92)
+t.a+=p
+p=A.t(117)
+t.a+=p
+p=A.t(100)
+t.a+=p
+p=q>>>8&15
+p=A.t(p<10?48+p:87+p)
+t.a+=p
+p=q>>>4&15
+p=A.t(p<10?48+p:87+p)
+t.a+=p
+p=q&15
+p=A.t(p<10?48+p:87+p)
+t.a+=p}}continue}if(q<32){if(r>s)t.a+=B.c.L(a,s,r)
+s=r+1
+p=A.t(92)
+t.a+=p
+switch(q){case 8:p=A.t(98)
+t.a+=p
+break
+case 9:p=A.t(116)
+t.a+=p
+break
+case 10:p=A.t(110)
+t.a+=p
+break
+case 12:p=A.t(102)
+t.a+=p
+break
+case 13:p=A.t(114)
+t.a+=p
+break
+default:p=A.t(117)
+t.a+=p
+p=A.t(48)
+t.a=(t.a+=p)+p
+p=q>>>4&15
+p=A.t(p<10?48+p:87+p)
+t.a+=p
+p=q&15
+p=A.t(p<10?48+p:87+p)
+t.a+=p
+break}}else if(q===34||q===92){if(r>s)t.a+=B.c.L(a,s,r)
+s=r+1
+p=A.t(92)
+t.a+=p
+p=A.t(q)
+t.a+=p}}if(s===0)t.a+=a
+else if(s<n)t.a+=B.c.L(a,s,n)},
+P(a){var t,s,r,q
+for(t=this.a,s=t.length,r=0;r<s;++r){q=t[r]
+if(a==null?q==null:a===q)throw A.d(new A.bg(a,null))}B.a.t(t,a)},
+O(a){var t,s,r,q,p=this
+if(p.a2(a))return
+p.P(a)
+try{t=p.b.$1(a)
+if(!p.a2(t)){r=A.cP(a,null,p.gZ())
+throw A.d(r)}r=p.a
+if(0>=r.length)return A.n(r,-1)
+r.pop()}catch(q){s=A.dv(q)
+r=A.cP(a,s,p.gZ())
+throw A.d(r)}},
+a2(a){var t,s,r=this
+if(typeof a=="number"){if(!isFinite(a))return!1
+r.c.a+=B.u.h(a)
+return!0}else if(a===!0){r.c.a+="true"
+return!0}else if(a===!1){r.c.a+="false"
+return!0}else if(a==null){r.c.a+="null"
+return!0}else if(typeof a=="string"){t=r.c
+t.a+='"'
+r.a3(a)
+t.a+='"'
+return!0}else if(u.j.b(a)){r.P(a)
+r.an(a)
+t=r.a
+if(0>=t.length)return A.n(t,-1)
+t.pop()
+return!0}else if(a instanceof A.w){r.P(a)
+s=r.ao(a)
+t=r.a
+if(0>=t.length)return A.n(t,-1)
+t.pop()
+return s}else return!1},
+an(a){var t,s,r=this.c
+r.a+="["
+t=J.aZ(a)
+if(t.gG(a)){this.O(t.j(a,0))
+for(s=1;s<t.gk(a);++s){r.a+=","
+this.O(t.j(a,s))}}r.a+="]"},
+ao(a){var t,s,r,q,p,o,n=this,m={}
+if(a.gq(a)){n.c.a+="{}"
+return!0}t=a.gk(a)*2
+s=A.e4(t,null,u.X)
+r=m.a=0
+m.b=!0
+a.J(0,new A.c_(m,s))
+if(!m.b)return!1
+q=n.c
+q.a+="{"
+for(p='"';r<t;r+=2,p=',"'){q.a+=p
+n.a3(A.S(s[r]))
+q.a+='":'
+o=r+1
+if(!(o<t))return A.n(s,o)
+n.O(s[o])}q.a+="}"
+return!0}}
+A.c_.prototype={
+$2(a,b){var t,s
+if(typeof a!="string")this.a.b=!1
+t=this.b
+s=this.a
+B.a.F(t,s.a++,a)
+B.a.F(t,s.a++,b)},
+$S:1}
+A.bY.prototype={
+gZ(){var t=this.c.a
+return t.charCodeAt(0)==0?t:t}}
+A.r.prototype={
+C(a){var t=1000,s=B.b.W(a,t),r=B.b.I(a-s,t),q=this.b+s,p=B.b.W(q,t)
+return new A.r(A.b7(this.a+B.b.I(q-p,t)+r,p),p,this.c)},
+B(a,b){if(b==null)return!1
+return b instanceof A.r&&this.a===b.a&&this.b===b.b&&this.c===b.c},
+gl(a){return A.cS(this.a,this.b,B.d,B.d)},
+ai(a){var t=this.a,s=a.a
+if(t>=s)t=t===s&&this.b<a.b
+else t=!0
+return t},
+K(){var t=this
+if(t.c)return t
+return new A.r(t.a,t.b,!0)},
+h(a){var t=this,s=A.dT(A.ec(t)),r=A.b6(A.ea(t)),q=A.b6(A.e6(t)),p=A.b6(A.e7(t)),o=A.b6(A.e9(t)),n=A.b6(A.eb(t)),m=A.cK(A.e8(t)),l=t.b,k=l===0?"":A.cK(l)
+l=s+"-"+r
+if(t.c)return l+"-"+q+" "+p+":"+o+":"+n+"."+m+k+"Z"
+else return l+"-"+q+" "+p+":"+o+":"+n+"."+m+k}}
+A.b8.prototype={
+B(a,b){if(b==null)return!1
+return b instanceof A.b8&&this.a===b.a},
+gl(a){return B.b.gl(this.a)},
+h(a){var t,s,r,q,p,o=this.a,n=B.b.I(o,36e8),m=o%36e8
+if(o<0){n=0-n
+o=0-m
+t="-"}else{o=m
+t=""}s=B.b.I(o,6e7)
+o%=6e7
+r=s<10?"0":""
+q=B.b.I(o,1e6)
+p=q<10?"0":""
+return t+n+":"+r+s+":"+p+q+"."+B.c.aj(B.b.h(o%1e6),6,"0")}}
+A.bW.prototype={
+h(a){return this.a7()}}
+A.j.prototype={}
+A.b0.prototype={
+h(a){var t=this.a
+if(t!=null)return"Assertion failed: "+A.b9(t)
+return"Assertion failed"}}
+A.aJ.prototype={}
+A.K.prototype={
+gS(){return"Invalid argument"+(!this.a?"(s)":"")},
+gR(){return""},
+h(a){var t=this,s=t.c,r=s==null?"":" ("+s+")",q=t.d,p=q==null?"":": "+q,o=t.gS()+r+p
+if(!t.a)return o
+return o+t.gR()+": "+A.b9(t.gV())},
+gV(){return this.b}}
+A.aF.prototype={
+gV(){return A.da(this.b)},
+gS(){return"RangeError"},
+gR(){var t,s=this.e,r=this.f
+if(s==null)t=r!=null?": Not less than or equal to "+A.l(r):""
+else if(r==null)t=": Not greater than or equal to "+A.l(s)
+else if(r>s)t=": Not in inclusive range "+A.l(s)+".."+A.l(r)
+else t=r<s?": Valid value range is empty":": Only valid value is "+A.l(s)
+return t}}
+A.ba.prototype={
+gV(){return A.E(this.b)},
+gS(){return"RangeError"},
+gR(){if(A.E(this.b)<0)return": index must not be negative"
+var t=this.f
+if(t===0)return": no indices are valid"
+return": index should be less than "+t},
+gk(a){return this.f}}
+A.aL.prototype={
+h(a){return"Unsupported operation: "+this.a}}
+A.bA.prototype={
+h(a){return"UnimplementedError: "+this.a}}
+A.bx.prototype={
+h(a){return"Bad state: "+this.a}}
+A.b4.prototype={
+h(a){var t=this.a
+if(t==null)return"Concurrent modification during iteration."
+return"Concurrent modification during iteration: "+A.b9(t)+"."}}
+A.bs.prototype={
+h(a){return"Out of Memory"},
+$ij:1}
+A.aI.prototype={
+h(a){return"Stack Overflow"},
+$ij:1}
+A.bK.prototype={
+h(a){var t=this.a,s=""!==t?"FormatException: "+t:"FormatException"
+return s}}
+A.b.prototype={
+N(a,b){return A.dN(this,A.T(this).i("b.E"),b)},
+gk(a){var t,s=this.gu(this)
+for(t=0;s.m();)++t
+return t},
+gq(a){return!this.gu(this).m()},
+gG(a){return!this.gq(this)},
+A(a,b){var t,s
+A.ed(b,"index")
+t=this.gu(this)
+for(s=b;t.m();){if(s===0)return t.gp();--s}throw A.d(A.cM(b,b-s,this,"index"))},
+h(a){return A.e0(this,"(",")")}}
+A.aD.prototype={
+gl(a){return A.k.prototype.gl.call(this,0)},
+h(a){return"null"}}
+A.k.prototype={$ik:1,
+B(a,b){return this===b},
+gl(a){return A.bu(this)},
+h(a){return"Instance of '"+A.bv(this)+"'"},
+gn(a){return A.fl(this)},
+toString(){return this.h(this)}}
+A.af.prototype={
+gk(a){return this.a.length},
+h(a){var t=this.a
+return t.charCodeAt(0)==0?t:t},
+$ieg:1}
+A.cf.prototype={
+$1(a){var t,s,r,q=null,p=u.c,o=p.a(B.j.ad(A.S(a),q)),n=A.S(o.j(0,"id")),m=A.E(o.j(0,"travelMinutes")),l=A.E(o.j(0,"waitMinutes")),k=A.E(o.j(0,"serviceMinutes")),j=A.E(o.j(0,"bufferMinutes")),i=A.C([],u.a)
+for(p=J.dJ(u.j.a(o.j(0,"windows")),p),t=p.$ti,p=new A.I(p,p.gk(0),t.i("I<f.E>")),t=t.i("f.E");p.m();){s=p.d
+if(s==null)s=t.a(s)
+i.push(new A.aM(new A.r(A.b7(A.E(s.j(0,"opens")),0),0,!0),new A.r(A.b7(A.E(s.j(0,"closes")),0),0,!0),new A.r(A.b7(A.E(s.j(0,"lastEntry")),0),0,!0)))}r=A.fj(new A.bV(n,i,m,l,k,j),new A.r(A.b7(A.E(o.j(0,"now")),0),0,!0))
+p=r.b
+n=r.f
+n=n==null?q:n.a
+m=r.r
+m=m==null?q:m.a
+return B.j.af(A.e3(["id",r.a,"arrival",r.c.a,"canFinish",p===B.e,"reason",p.c,"finish",n,"latestDeparture",m],u.N,u.X),q)},
+$S:4}
+A.aM.prototype={}
+A.bV.prototype={}
+A.Z.prototype={
+a7(){return"VisitReason."+this.b}}
+A.bC.prototype={}
+A.c9.prototype={
+$2(a,b){var t=u.k
+t.a(a)
+t.a(b)
+return a.ai(b)?a:b},
+$S:5};(function aliases(){var t=J.O.prototype
+t.a5=t.h})();(function installTearOffs(){var t=hunkHelpers._static_1
+t(A,"fg","eP",0)})();(function inheritance(){var t=hunkHelpers.mixin,s=hunkHelpers.inherit,r=hunkHelpers.inheritMany
+s(A.k,null)
+r(A.k,[A.ck,J.bb,A.aH,J.U,A.b,A.am,A.j,A.bS,A.I,A.W,A.v,A.a0,A.bT,A.bR,A.L,A.w,A.bP,A.ay,A.D,A.bE,A.c1,A.f,A.b3,A.b5,A.bZ,A.r,A.b8,A.bW,A.bs,A.aI,A.bK,A.aD,A.af,A.aM,A.bV,A.bC])
+r(J.bb,[J.bd,J.ar,J.au,J.at,J.av,J.as,J.ac])
+r(J.au,[J.O,J.q,A.ad,A.aB])
+r(J.O,[J.bt,J.aK,J.N])
+s(J.bc,A.aH)
+s(J.bL,J.q)
+r(J.as,[J.aq,J.be])
+r(A.b,[A.Q,A.c,A.ap])
+r(A.Q,[A.V,A.aY])
+s(A.aO,A.V)
+s(A.aN,A.aY)
+s(A.H,A.aN)
+r(A.j,[A.bh,A.aJ,A.bf,A.bB,A.bw,A.bD,A.ax,A.b0,A.K,A.aL,A.bA,A.bx,A.b4])
+r(A.c,[A.Y,A.X])
+s(A.ao,A.ap)
+s(A.ag,A.a0)
+s(A.a1,A.ag)
+s(A.aE,A.aJ)
+r(A.L,[A.b2,A.bz,A.cb,A.cd,A.cf])
+r(A.bz,[A.by,A.aa])
+r(A.w,[A.aw,A.bF])
+r(A.b2,[A.cc,A.bQ,A.c_,A.c9])
+r(A.aB,[A.bj,A.ae])
+r(A.ae,[A.aP,A.aR])
+s(A.aQ,A.aP)
+s(A.az,A.aQ)
+s(A.aS,A.aR)
+s(A.aA,A.aS)
+r(A.az,[A.bk,A.bl])
+r(A.aA,[A.bm,A.bn,A.bo,A.bp,A.bq,A.aC,A.br])
+s(A.aT,A.bD)
+s(A.bG,A.Y)
+s(A.bg,A.ax)
+s(A.bM,A.b3)
+r(A.b5,[A.bO,A.bN])
+s(A.bY,A.bZ)
+r(A.K,[A.aF,A.ba])
+s(A.Z,A.bW)
+t(A.aY,A.f)
+t(A.aP,A.f)
+t(A.aQ,A.v)
+t(A.aR,A.f)
+t(A.aS,A.v)})()
+var v={G:typeof self!="undefined"?self:globalThis,typeUniverse:{eC:new Map(),tR:{},eT:{},tPV:{},sEA:[]},mangledGlobalNames:{a:"int",h:"double",a8:"num",m:"String",c6:"bool",aD:"Null",e:"List",k:"Object",bi:"Map",o:"JSObject"},mangledNames:{},types:["@(@)","~(k?,k?)","@(@,m)","@(m)","m(m)","r(r,r)"],interceptorsByTag:null,leafTags:null,arrayRti:Symbol("$ti"),rttc:{"2;":(a,b)=>c=>c instanceof A.a1&&a.b(c.a)&&b.b(c.b)}}
+A.eC(v.typeUniverse,JSON.parse('{"bt":"O","aK":"O","N":"O","fD":"ad","bd":{"c6":[],"i":[]},"ar":{"i":[]},"au":{"o":[]},"O":{"o":[]},"q":{"e":["1"],"c":["1"],"o":[],"b":["1"]},"bc":{"aH":[]},"bL":{"q":["1"],"e":["1"],"c":["1"],"o":[],"b":["1"]},"U":{"M":["1"]},"as":{"h":[],"a8":[]},"aq":{"h":[],"a":[],"a8":[],"i":[]},"be":{"h":[],"a8":[],"i":[]},"ac":{"m":[],"i":[]},"Q":{"b":["2"]},"am":{"M":["2"]},"V":{"Q":["1","2"],"b":["2"],"b.E":"2"},"aO":{"V":["1","2"],"Q":["1","2"],"c":["2"],"b":["2"],"b.E":"2"},"aN":{"f":["2"],"e":["2"],"Q":["1","2"],"c":["2"],"b":["2"]},"H":{"aN":["1","2"],"f":["2"],"e":["2"],"Q":["1","2"],"c":["2"],"b":["2"],"f.E":"2","b.E":"2"},"bh":{"j":[]},"c":{"b":["1"]},"Y":{"c":["1"],"b":["1"]},"I":{"M":["1"]},"ap":{"b":["+(a,1)"],"b.E":"+(a,1)"},"ao":{"ap":["1"],"c":["+(a,1)"],"b":["+(a,1)"],"b.E":"+(a,1)"},"W":{"M":["+(a,1)"]},"a1":{"ag":[],"a0":[]},"aE":{"j":[]},"bf":{"j":[]},"bB":{"j":[]},"L":{"ab":[]},"b2":{"ab":[]},"bz":{"ab":[]},"by":{"ab":[]},"aa":{"ab":[]},"bw":{"j":[]},"aw":{"w":["1","2"],"cQ":["1","2"],"bi":["1","2"],"w.K":"1","w.V":"2"},"X":{"c":["1"],"b":["1"],"b.E":"1"},"ay":{"M":["1"]},"ag":{"a0":[]},"ad":{"o":[],"i":[]},"aB":{"o":[]},"bj":{"o":[],"i":[]},"ae":{"x":["1"],"o":[]},"az":{"f":["h"],"e":["h"],"x":["h"],"c":["h"],"o":[],"b":["h"],"v":["h"]},"aA":{"f":["a"],"e":["a"],"x":["a"],"c":["a"],"o":[],"b":["a"],"v":["a"]},"bk":{"f":["h"],"e":["h"],"x":["h"],"c":["h"],"o":[],"b":["h"],"v":["h"],"i":[],"f.E":"h"},"bl":{"f":["h"],"e":["h"],"x":["h"],"c":["h"],"o":[],"b":["h"],"v":["h"],"i":[],"f.E":"h"},"bm":{"f":["a"],"e":["a"],"x":["a"],"c":["a"],"o":[],"b":["a"],"v":["a"],"i":[],"f.E":"a"},"bn":{"f":["a"],"e":["a"],"x":["a"],"c":["a"],"o":[],"b":["a"],"v":["a"],"i":[],"f.E":"a"},"bo":{"f":["a"],"e":["a"],"x":["a"],"c":["a"],"o":[],"b":["a"],"v":["a"],"i":[],"f.E":"a"},"bp":{"f":["a"],"e":["a"],"x":["a"],"c":["a"],"o":[],"b":["a"],"v":["a"],"i":[],"f.E":"a"},"bq":{"f":["a"],"e":["a"],"x":["a"],"c":["a"],"o":[],"b":["a"],"v":["a"],"i":[],"f.E":"a"},"aC":{"f":["a"],"e":["a"],"x":["a"],"c":["a"],"o":[],"b":["a"],"v":["a"],"i":[],"f.E":"a"},"br":{"f":["a"],"e":["a"],"x":["a"],"c":["a"],"o":[],"b":["a"],"v":["a"],"i":[],"f.E":"a"},"bD":{"j":[]},"aT":{"j":[]},"w":{"bi":["1","2"]},"bF":{"w":["m","@"],"bi":["m","@"],"w.K":"m","w.V":"@"},"bG":{"Y":["m"],"c":["m"],"b":["m"],"b.E":"m","Y.E":"m"},"ax":{"j":[]},"bg":{"j":[]},"h":{"a8":[]},"a":{"a8":[]},"e":{"c":["1"],"b":["1"]},"b0":{"j":[]},"aJ":{"j":[]},"K":{"j":[]},"aF":{"j":[]},"ba":{"j":[]},"aL":{"j":[]},"bA":{"j":[]},"bx":{"j":[]},"b4":{"j":[]},"bs":{"j":[]},"aI":{"j":[]},"af":{"eg":[]},"e_":{"e":["a"],"c":["a"],"b":["a"]},"ek":{"e":["a"],"c":["a"],"b":["a"]},"ej":{"e":["a"],"c":["a"],"b":["a"]},"dY":{"e":["a"],"c":["a"],"b":["a"]},"eh":{"e":["a"],"c":["a"],"b":["a"]},"dZ":{"e":["a"],"c":["a"],"b":["a"]},"ei":{"e":["a"],"c":["a"],"b":["a"]},"dV":{"e":["h"],"c":["h"],"b":["h"]},"dW":{"e":["h"],"c":["h"],"b":["h"]}}'))
+A.eB(v.typeUniverse,JSON.parse('{"aY":2,"ae":1,"b3":2,"b5":2}'))
+var u=(function rtii(){var t=A.cu
+return{k:t("r"),O:t("c<@>"),C:t("j"),Z:t("ab"),U:t("b<@>"),M:t("q<r>"),f:t("q<k>"),s:t("q<m>"),a:t("q<aM>"),b:t("q<@>"),T:t("ar"),m:t("o"),g:t("N"),p:t("x<@>"),j:t("e<@>"),c:t("bi<m,@>"),P:t("aD"),K:t("k"),L:t("fE"),F:t("+()"),N:t("m"),R:t("i"),o:t("aK"),v:t("aM"),y:t("c6"),i:t("h"),S:t("a"),Q:t("cL<aD>?"),z:t("o?"),V:t("e<@>?"),X:t("k?"),w:t("m?"),u:t("c6?"),I:t("h?"),t:t("a?"),n:t("a8?"),H:t("a8"),x:t("~(m,@)")}})();(function constants(){B.t=J.bb.prototype
+B.a=J.q.prototype
+B.b=J.aq.prototype
+B.u=J.as.prototype
+B.c=J.ac.prototype
+B.v=J.N.prototype
+B.w=J.au.prototype
+B.k=J.bt.prototype
+B.f=J.aK.prototype
+B.h=function getTagFallback(o) {
+  var s = Object.prototype.toString.call(o);
+  return s.substring(8, s.length - 1);
+}
+B.l=function() {
+  var toStringFunction = Object.prototype.toString;
+  function getTag(o) {
+    var s = toStringFunction.call(o);
+    return s.substring(8, s.length - 1);
+  }
+  function getUnknownTag(object, tag) {
+    if (/^HTML[A-Z].*Element$/.test(tag)) {
+      var name = toStringFunction.call(object);
+      if (name == "[object Object]") return null;
+      return "HTMLElement";
+    }
+  }
+  function getUnknownTagGenericBrowser(object, tag) {
+    if (object instanceof HTMLElement) return "HTMLElement";
+    return getUnknownTag(object, tag);
+  }
+  function prototypeForTag(tag) {
+    if (typeof window == "undefined") return null;
+    if (typeof window[tag] == "undefined") return null;
+    var constructor = window[tag];
+    if (typeof constructor != "function") return null;
+    return constructor.prototype;
+  }
+  function discriminator(tag) { return null; }
+  var isBrowser = typeof HTMLElement == "function";
+  return {
+    getTag: getTag,
+    getUnknownTag: isBrowser ? getUnknownTagGenericBrowser : getUnknownTag,
+    prototypeForTag: prototypeForTag,
+    discriminator: discriminator };
+}
+B.q=function(getTagFallback) {
+  return function(hooks) {
+    if (typeof navigator != "object") return hooks;
+    var userAgent = navigator.userAgent;
+    if (typeof userAgent != "string") return hooks;
+    if (userAgent.indexOf("DumpRenderTree") >= 0) return hooks;
+    if (userAgent.indexOf("Chrome") >= 0) {
+      function confirm(p) {
+        return typeof window == "object" && window[p] && window[p].name == p;
+      }
+      if (confirm("Window") && confirm("HTMLElement")) return hooks;
+    }
+    hooks.getTag = getTagFallback;
+  };
+}
+B.m=function(hooks) {
+  if (typeof dartExperimentalFixupGetTag != "function") return hooks;
+  hooks.getTag = dartExperimentalFixupGetTag(hooks.getTag);
+}
+B.p=function(hooks) {
+  if (typeof navigator != "object") return hooks;
+  var userAgent = navigator.userAgent;
+  if (typeof userAgent != "string") return hooks;
+  if (userAgent.indexOf("Firefox") == -1) return hooks;
+  var getTag = hooks.getTag;
+  var quickMap = {
+    "BeforeUnloadEvent": "Event",
+    "DataTransfer": "Clipboard",
+    "GeoGeolocation": "Geolocation",
+    "Location": "!Location",
+    "WorkerMessageEvent": "MessageEvent",
+    "XMLDocument": "!Document"};
+  function getTagFirefox(o) {
+    var tag = getTag(o);
+    return quickMap[tag] || tag;
+  }
+  hooks.getTag = getTagFirefox;
+}
+B.o=function(hooks) {
+  if (typeof navigator != "object") return hooks;
+  var userAgent = navigator.userAgent;
+  if (typeof userAgent != "string") return hooks;
+  if (userAgent.indexOf("Trident/") == -1) return hooks;
+  var getTag = hooks.getTag;
+  var quickMap = {
+    "BeforeUnloadEvent": "Event",
+    "DataTransfer": "Clipboard",
+    "HTMLDDElement": "HTMLElement",
+    "HTMLDTElement": "HTMLElement",
+    "HTMLPhraseElement": "HTMLElement",
+    "Position": "Geoposition"
+  };
+  function getTagIE(o) {
+    var tag = getTag(o);
+    var newTag = quickMap[tag];
+    if (newTag) return newTag;
+    if (tag == "Object") {
+      if (window.DataView && (o instanceof window.DataView)) return "DataView";
+    }
+    return tag;
+  }
+  function prototypeForTagIE(tag) {
+    var constructor = window[tag];
+    if (constructor == null) return null;
+    return constructor.prototype;
+  }
+  hooks.getTag = getTagIE;
+  hooks.prototypeForTag = prototypeForTagIE;
+}
+B.n=function(hooks) {
+  var getTag = hooks.getTag;
+  var prototypeForTag = hooks.prototypeForTag;
+  function getTagFixed(o) {
+    var tag = getTag(o);
+    if (tag == "Document") {
+      if (!!o.xmlVersion) return "!Document";
+      return "!HTMLDocument";
+    }
+    return tag;
+  }
+  function prototypeForTagFixed(tag) {
+    if (tag == "Document") return null;
+    return prototypeForTag(tag);
+  }
+  hooks.getTag = getTagFixed;
+  hooks.prototypeForTag = prototypeForTagFixed;
+}
+B.i=function(hooks) { return hooks; }
+
+B.j=new A.bM()
+B.r=new A.bs()
+B.d=new A.bS()
+B.x=new A.bN(null)
+B.y=new A.bO(null)
+B.z=A.F("fz")
+B.A=A.F("fA")
+B.B=A.F("dV")
+B.C=A.F("dW")
+B.D=A.F("dY")
+B.E=A.F("dZ")
+B.F=A.F("e_")
+B.G=A.F("k")
+B.H=A.F("eh")
+B.I=A.F("ei")
+B.J=A.F("ej")
+B.K=A.F("ek")
+B.L=new A.Z("no-window",4,"noWindow")
+B.M=new A.Z("queue-too-long",2,"queueTooLong")
+B.N=new A.Z("finish-too-late",3,"finishTooLate")
+B.O=new A.Z("entry-closed",1,"entryClosed")
+B.e=new A.Z("ok",0,"ok")})();(function staticFields(){$.bX=null
+$.A=A.C([],u.f)
+$.cT=null
+$.cH=null
+$.cG=null
+$.dm=null
+$.dk=null
+$.dq=null
+$.c8=null
+$.ce=null
+$.cx=null
+$.c0=A.C([],A.cu("q<e<k>?>"))})();(function lazyInitializers(){var t=hunkHelpers.lazyFinal
+t($,"fC","dw",()=>A.ca("_$dart_dartClosure"))
+t($,"fB","cA",()=>A.ca("_$dart_dartClosure_dartJSInterop"))
+t($,"fQ","dH",()=>A.C([new J.bc()],A.cu("q<aH>")))
+t($,"fF","dx",()=>A.J(A.bU({
+toString:function(){return"$receiver$"}})))
+t($,"fG","dy",()=>A.J(A.bU({$method$:null,
+toString:function(){return"$receiver$"}})))
+t($,"fH","dz",()=>A.J(A.bU(null)))
+t($,"fI","dA",()=>A.J(function(){var $argumentsExpr$="$arguments$"
+try{null.$method$($argumentsExpr$)}catch(s){return s.message}}()))
+t($,"fL","dD",()=>A.J(A.bU(void 0)))
+t($,"fM","dE",()=>A.J(function(){var $argumentsExpr$="$arguments$"
+try{(void 0).$method$($argumentsExpr$)}catch(s){return s.message}}()))
+t($,"fK","dC",()=>A.J(A.cX(null)))
+t($,"fJ","dB",()=>A.J(function(){try{null.$method$}catch(s){return s.message}}()))
+t($,"fO","dG",()=>A.J(A.cX(void 0)))
+t($,"fN","dF",()=>A.J(function(){try{(void 0).$method$}catch(s){return s.message}}()))
+t($,"fP","ch",()=>A.dn(B.G))})();(function nativeSupport(){!function(){var t=function(a){var n={}
+n[a]=1
+return Object.keys(hunkHelpers.convertToFastObject(n))[0]}
+v.getIsolateTag=function(a){return t("___dart_"+a+v.isolateTag)}
+var s="___dart_isolate_tags_"
+var r=Object[s]||(Object[s]=Object.create(null))
+var q="_ZxYxX"
+for(var p=0;;p++){var o=t(q+"_"+p+"_")
+if(!(o in r)){r[o]=1
+v.isolateTag=o
+break}}v.dispatchPropertyName=v.getIsolateTag("dispatch_record")}()
+hunkHelpers.setOrUpdateInterceptorsByTag({ArrayBuffer:A.ad,SharedArrayBuffer:A.ad,ArrayBufferView:A.aB,DataView:A.bj,Float32Array:A.bk,Float64Array:A.bl,Int16Array:A.bm,Int32Array:A.bn,Int8Array:A.bo,Uint16Array:A.bp,Uint32Array:A.bq,Uint8ClampedArray:A.aC,CanvasPixelArray:A.aC,Uint8Array:A.br})
+hunkHelpers.setOrUpdateLeafTags({ArrayBuffer:true,SharedArrayBuffer:true,ArrayBufferView:false,DataView:true,Float32Array:true,Float64Array:true,Int16Array:true,Int32Array:true,Int8Array:true,Uint16Array:true,Uint32Array:true,Uint8ClampedArray:true,CanvasPixelArray:true,Uint8Array:false})
+A.ae.$nativeSuperclassTag="ArrayBufferView"
+A.aP.$nativeSuperclassTag="ArrayBufferView"
+A.aQ.$nativeSuperclassTag="ArrayBufferView"
+A.az.$nativeSuperclassTag="ArrayBufferView"
+A.aR.$nativeSuperclassTag="ArrayBufferView"
+A.aS.$nativeSuperclassTag="ArrayBufferView"
+A.aA.$nativeSuperclassTag="ArrayBufferView"})()
+Function.prototype.$1=function(a){return this(a)}
+Function.prototype.$2=function(a,b){return this(a,b)}
+Function.prototype.$0=function(){return this()}
+Function.prototype.$1$0=function(){return this()}
+convertAllToFastObject(w)
+convertToFastObject($);(function(a){if(typeof document==="undefined"){a(null)
+return}if(typeof document.currentScript!="undefined"){a(document.currentScript)
+return}var t=document.scripts
+function onLoad(b){for(var r=0;r<t.length;++r){t[r].removeEventListener("load",onLoad,false)}a(b.target)}for(var s=0;s<t.length;++s){t[s].addEventListener("load",onLoad,false)}})(function(a){v.currentScript=a
+var t=A.fu
+if(typeof dartMainRunner==="function"){dartMainRunner(t,[])}else{t([])}})})()</script>
+</body></html>

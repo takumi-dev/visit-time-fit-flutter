@@ -1,0 +1,15 @@
+name: visit_time_fit
+description: Rank nearby services by arrival, last admission and completion time with a customizable Flutter list. Includes a Dart API.
+version: 0.1.0
+repository: https://github.com/takumi-dev/visit-time-fit-flutter
+issue_tracker: https://github.com/takumi-dev/visit-time-fit-flutter/issues
+topics: [scheduling, travel, opening-hours]
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+  flutter: '>=3.24.0'
+dependencies:
+  flutter:
+    sdk: flutter
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

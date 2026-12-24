@@ -1,0 +1,11 @@
+name: visit_time_fit_example
+publish_to: none
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  visit_time_fit:
+    path: ..
+flutter:
+  uses-material-design: true
