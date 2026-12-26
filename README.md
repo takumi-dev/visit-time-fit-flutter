@@ -130,6 +130,8 @@ itemBuilder: (context, visit) {
 },
 ```
 
+For a translated version, [example/lib/translated.dart](example/lib/translated.dart) uses `itemBuilder` to show Japanese labels with each counter's check-in cutoff from the window chosen by `windowIndex`. Run it with `flutter run -t lib/translated.dart` from `example`.
+
 ### Build an interactive ride guide
 
 The [runnable park guide](example/lib/custom.dart) uses a custom row called `_rideCard`. Change `_surface`, `_mint` and `_apricot` for your palette and edit `icons` to give each ride its own symbol. These commands run the example from the repository root using Flutter 3.50.1 with FVM.
