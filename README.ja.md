@@ -130,6 +130,8 @@ itemBuilder: (context, visit) {
 },
 ```
 
+[翻訳版のサンプル](example/lib/translated.dart)では、`itemBuilder` で日本語の文言と、`windowIndex` が示す時間帯の受付終了時刻を各行に表示します。`example` で `flutter run -t lib/translated.dart` を実行すると起動できます。
+
 ### 遊園地の案内画面を動かす
 
 [遊園地のサンプルコード](example/lib/custom.dart)では、`_rideCard` で行全体を組み立てています。`_surface`、`_mint`、`_apricot` で配色を、`icons` で乗り物ごとのアイコンを変更できます。次の例ではFVMでFlutter 3.50.1を指定し、リポジトリ直下から日本語版を起動します。
