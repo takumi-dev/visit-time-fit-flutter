@@ -181,6 +181,8 @@ void main() {
 
 Use one window per continuous service period. Supply absolute instants for each date, including the next date for overnight closing. Resolve local time zones and holidays in the host. Minutes are nonnegative integers. Calculate travel and waiting estimates using any provider.
 
+The [overnight example](example/lib/overnight.dart) closes at 01:00 on the next date. It writes every instant with an explicit `+09:00` offset, such as `DateTime.parse('2027-04-06T01:00+09:00')`, and formats results in venue time, so the output does not depend on the device time zone. Run it with `flutter run -t lib/overnight.dart` from `example`.
+
 1. Arrival is departure plus travel. Early arrivals wait for opening.
 2. Join the queue by `lastEntry`. Begin service by `lastStart`. Both default to closing.
 3. Finish plus the optional buffer must fit before or at closing. The buffer does not change the displayed finish.
