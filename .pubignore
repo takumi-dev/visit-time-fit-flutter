@@ -9,3 +9,5 @@ test/
 docs/
 **/pubspec.lock
 .DS_Store
+
+/*-demo.png
